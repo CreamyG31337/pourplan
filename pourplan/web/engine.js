@@ -17,6 +17,8 @@
       WALLS[w.id] = Object.assign({}, w, { follows: w.follows || [],
         bays: w.bay.map((b, i) => Object.assign({}, b, { share: b.area / tot, len: w.joints[i + 1] - w.joints[i] })) });
     }
+    // links: pours that join walls (cross-walls, beams, slabs between walls), made after the walls they touch
+    const LINKS = (job.links || []).map(l => Object.assign({ after: [] }, l)), LINK = Object.fromEntries(LINKS.map(l => [l.id, l]));
     const LEN = w => WALLS[w].joints[WALLS[w].joints.length - 1] - WALLS[w].joints[0];
     const follower = w => WALLS[w].follows.length > 0;
     const leads = new Set(IDS.flatMap(w => WALLS[w].follows));
@@ -34,7 +36,7 @@
     function bayQty(b, p) {
       const q = { std: 0, closures: 0, fillers: 0, closureW: [], edge: 0, curved: b.curved || 0, brackets: 0, units: 0,
         boxouts: b.boxouts || 0, ends: (b.ends || []).length, stops: 0 };
-      for (const len of b.runs || []) {
+      for (const len of [...(b.runs || []), ...(p.formOptional ? b.optional_runs || [] : [])]) {
         q.edge += len; if (SLAB) continue;
         const n = Math.floor(len / FORM.panel + 1e-9), rem = len - n * FORM.panel, c = rem > FORM.filler ? 1 : 0;
         q.std += n; q.closures += c; if (c) q.closureW.push(rem); else if (rem > 0.02) q.fillers++;
@@ -56,7 +58,7 @@
       const br = f => IDS.filter(f).reduce((a, w) => a + per[w].brackets, 0);
       return { per, tot, starters: p.shareStarters ? Math.max(br(w => !follower(w)), br(follower)) : tot.brackets,
         cones: Math.ceil(tot.brackets * 2 * 1.05), anchors: full * LIFTS.length, area: tot.edge * Math.max(...LIFTS.map(l => l.h)),
-        volume: IDS.reduce((a, w) => a + WALLS[w].volume_m3.reduce((x, y) => x + y, 0), 0), starterAnchors: full * 2, fullBrackets: full,
+        volume: IDS.reduce((a, w) => a + WALLS[w].volume_m3.reduce((x, y) => x + y, 0), 0) + LINKS.reduce((a, l) => a + l.volume_m3, 0), starterAnchors: full * 2, fullBrackets: full,
         stopEnds: IDS.reduce((a, w) => a + WALLS[w].bays.reduce((x, _, b) => x + near(w, b).length, 0), 0) / 2 };
     }
 
@@ -140,6 +142,7 @@
     }
     // No single dispatch rule is best everywhere, so each plan is the best of these.
     const RULES = [], idx = Object.fromEntries(IDS.map((w, i) => [w, i])), F = Object.fromEntries(IDS.map(w => [w, follower(w) ? 1 : 0]));
+    LINKS.forEach((l, i) => { idx[l.id] = IDS.length + i; F[l.id] = 1; });
     for (const look of [0, 0.05, 0.15, 0.4]) RULES.push(
       { look, key: t => t.tail }, { look, key: t => t.tail + 3 * F[t.w] },
       { look, key: t => -idx[t.w] - t.start * 1e-3 }, { look, key: t => F[t.w] - t.start * 1e-3 });
@@ -192,12 +195,23 @@
           const stops = all.length - poured.length, vol = W.volume_m3[li] * bay.share;
           add({ ...at, id: `${tag}-Q`, kind: "form", res: "forms", hrs: (p.closeDays + stops * p.stopDays) * SHIFT, deps: [formDone], stops });
           add({ ...at, id: `${tag}-P`, kind: "pour", res: "pour", hrs: p.pourSetup + Math.max(vol / p.pourRate, SLAB ? 0 : pourHeight(w, n, b) / p.riseRate),
-            deps: [`${tag}-Q`, ...poured.map(([o, x]) => [id(o, n, x, "P"), p.adjGap])], vol });
+            deps: [`${tag}-Q`, ...(li ? [[id(w, LIFTS[li - 1].no, b, "P"), p.liftGap]] : []), ...poured.map(([o, x]) => [id(o, n, x, "P"), p.adjGap])], vol });
           add({ ...at, id: `${tag}-C`, kind: "cure", wait: p.cureDays, deps: [`${tag}-P`] });
           add({ ...at, id: `${tag}-X`, kind: "strip", wait: 0, deps: [[`${tag}-P`, k < nb ? p.stripDays : p.cureDays]] });
         });
         if (leads.has(w)) for (const b of order[w]) // climb clear, so the following wall's last lift stays one behind
           add({ id: id(w, LAST + 1, b, "K"), w, n: LAST + 1, b, kind: "climb", res: "crane", hrs: pickHrs(bayQty(W.bays[b], p).units), deps: [id(w, LAST, b, "C")] });
+      }
+      // a link is formed once the wall forms it touches have moved on, and poured after the same waiting time as a neighbour bay
+      const have = new Set(T.map(t => t.id));
+      for (const l of LINKS) {
+        const at = { w: l.id, n: l.lift, b: 0, link: true }, on = l.touches.map(([w, b]) => [w, WALLS[w].bays.findIndex(x => x.name === b)]);
+        const moved = ([w, b]) => { const up = id(w, l.lift + 1, b, "K"); return have.has(up) ? up : id(w, l.lift, b, "X"); };
+        add({ ...at, id: `${l.id}-F`, kind: "form", set: true, res: "forms", hrs: l.form_days * SHIFT, deps: [...on.map(moved), ...l.after.map(o => `${o}-P`)] });
+        add({ ...at, id: `${l.id}-R`, kind: "rebar", res: "rebar", hrs: l.rebar_t / p.rebarRate * SHIFT, deps: [`${l.id}-F`] });
+        add({ ...at, id: `${l.id}-P`, kind: "pour", res: "pour", hrs: p.pourSetup + Math.max(l.volume_m3 / p.pourRate, l.height / p.riseRate), vol: l.volume_m3,
+          deps: [`${l.id}-R`, ...on.map(([w, b]) => [id(w, l.lift, b, "P"), p.adjGap]), ...l.after.map(o => [`${o}-P`, p.adjGap])] });
+        add({ ...at, id: `${l.id}-C`, kind: "cure", wait: p.cureDays, deps: [`${l.id}-P`] });
       }
       return T;
     }
@@ -216,7 +230,7 @@
       const T = best.tasks; for (const t of T) t.dur = t.end - t.start;
       const pours = T.filter(t => t.kind === "pour"), perDay = {};
       for (const t of pours) { const d = Math.floor(t.start + EPS); perDay[d] = (perDay[d] || 0) + 1; }
-      const r = { tasks: T, finish: best.finish, outFinish: leads.size ? lastPour(T, t => leads.has(t.w)) : best.finish, pours: pours.length,
+      const r = { tasks: T, finish: best.finish, wallFinish: lastPour(T, t => !t.link), outFinish: leads.size ? lastPour(T, t => leads.has(t.w)) : best.finish, pours: pours.length,
         craneDays: T.filter(t => t.res === "crane").reduce((a, t) => a + t.hrs / SHIFT, 0), longestPour: Math.max(...pours.map(t => t.hrs)),
         late: pours.map(t => (t.end - Math.floor(t.start + EPS)) * 24 - SHIFT).filter(h => h > 0.01), doubleDays: Object.values(perDay).filter(x => x > 1).length };
       if (key) { if (cache.size > 400) cache.clear(); cache.set(key, r); }
@@ -241,6 +255,10 @@
       for (const w of IDS) for (const l of LIFTS) for (let b = 0; b < WALLS[w].bays.length; b++) for (const [o, i] of near(w, b)) {
         const [x, y] = [[w, b], [o, i]].map(([v, j]) => by[`${v}-${l.no}${WALLS[v].bays[j].name}-P`]).sort((a, c) => a.start - c.start);
         if (y.start < x.end + p.adjGap - E) bad.push(`${y.id} is poured too soon after ${x.id}`); }
+      for (const w of IDS) for (const bay of WALLS[w].bays) for (let i = 1; i < LIFTS.length; i++) {
+        const [x, y] = [i - 1, i].map(k => by[`${w}-${LIFTS[k].no}${bay.name}-P`]);
+        if (y.start < x.end + p.liftGap - E) bad.push(`${y.id} is poured too soon on ${x.id}`); }
+      for (const l of LINKS) for (const [w, b] of l.touches) if (by[`${l.id}-P`].start < by[`${w}-${l.lift}${b}-P`].end + p.adjGap - E) bad.push(`${l.id} is poured too soon against ${w} ${b}`);
       return bad;
     }
 
@@ -248,9 +266,9 @@
       setsPerWall: Math.max(...IDS.map(w => WALLS[w].bays.length)), bayOrder: "alt", adjGap: 7, stopDays: 0.5, zoneLag: true, strict: false,
       bracketSpacing: 1.219, gang: 2, pickMin: 35, craneHrs: 6, cranes: 1, cureDays: 1.5, pretie: 0.5, rebarRate: 5, rebarCrews: 3, formCrews: 3,
       firstSetDays: 2, closeDays: 0.5, suspDays: 0.5, riseRate: 0.55, pourRate: 35, pourSetup: 1, pourCrews: 1, overtime: 0, nights: "none",
-      stripDays: 1, missingRebarFactor: 1, shareStarters: true, edgeRate: 30 },
+      stripDays: 1, missingRebarFactor: 1, shareStarters: true, edgeRate: 30, liftGap: 0, formOptional: false },
       SLAB ? { pourSetup: 4, adjGap: 3, cureDays: 1 } : {}, job.defaults);
-    return { job, KIND, WORDS, phase, touching, FORM, LIFTS, FIRST, LAST, IDS, WALLS, SHIFT, RULES, DEFAULTS, CJ: WALLS[IDS[0]].joints, BAYS: WALLS[IDS[0]].bays.map(b => b.name),
+    return { job, KIND, WORDS, phase, touching, FORM, LIFTS, FIRST, LAST, LINKS, LINK, IDS, WALLS, SHIFT, RULES, DEFAULTS, CJ: WALLS[IDS[0]].joints, BAYS: WALLS[IDS[0]].bays.map(b => b.name),
       bayQty, pourHeight, plan, quantities, audit };
   }
 

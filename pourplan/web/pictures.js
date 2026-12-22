@@ -25,12 +25,16 @@
     // walls are pulled apart in 3D so the ones behind show; strips that touch stay together
     const groups = []; for (const w of farFirst) { const g = groups.find(g => g.some(o => M.touching(w).includes(o))); if (g) g.push(w); else groups.push([w]); }
     const spread = {}; groups.forEach((g, i) => g.forEach(w => { spread[w] = ((groups.length - 1) / 2 - i) * (V.spread ?? 6.5); }));
-    const joined = w => M.touching(w).length > 0, label = (w, b) => (joined(w) ? w : "") + WALLS[w].bays[b].name;
+    const joined = w => !M.LINK[w] && M.touching(w).length > 0, label = (w, b) => (joined(w) ? w : "") + WALLS[w].bays[b].name;
     const footprint = (w, b, apart) => { const J = WALLS[w].joints, dy = apart ? spread[w] : 0;
       return [...clip(faces[w][0], J[b], J[b + 1]), ...clip(faces[w][1], J[b], J[b + 1]).reverse()].map(([x, y]) => [x, y + dy]); };
-    const nameOf = w => WALLS[w].name[0].toLowerCase() + WALLS[w].name.slice(1);
+    const nameOf = w => M.LINK[w] ? M.LINK[w].name[0].toLowerCase() + M.LINK[w].name.slice(1) : WALLS[w].name[0].toLowerCase() + WALLS[w].name.slice(1);
     const all = IDS.flatMap(w => faces[w].flat()), lo = i => Math.min(...all.map(p => p[i])), hi = i => Math.max(...all.map(p => p[i]));
 
+    // a link spans from one wall to the other: the two facing faces, looked up at its middle
+    const between = (l, apart) => { const x = (l.x[0] + l.x[1]) / 2, ids = [...new Set(l.touches.map(t => t[0]))].sort((a, b) => mid(b) - mid(a));
+      const at = (w, pick) => pick(...faces[w].map(f => clip(f, x, WALLS[w].joints[WALLS[w].joints.length - 1])[0][1])) + (apart ? spread[w] : 0);
+      return [at(ids[0], Math.min), at(ids[1], Math.max)]; };
     function plan(north) {
       const S = 930 / (hi(0) - lo(0)), X = x => 20 + (x - lo(0)) * S, Y = y => 34 + (hi(1) - y) * S;
       let h = "";
@@ -44,7 +48,9 @@
         const x = Math.min(...faces[w].flat().map(p => p[0])) + ((V.label_shift || {})[w] || 0), below = i > 0 && i === farFirst.length - 1;
         const ys = faces[w].flatMap(p => p.filter(q => q[0] < x + 0.2 * (hi(0) - lo(0))).map(q => q[1]));
         h += text(X(x) + 8, below ? Y(Math.min(...ys)) + 20 : Y(Math.max(...ys)) - 8, WALLS[w].name, "start"); });
-      for (const m of V.marks || []) h += poly(pair(m.outline).map(([x, y]) => [X(x), Y(y)]), "later") + (m.label ? text(X(m.at[0]), Y(m.at[1]) + 5, m.label, "start", "lbl mute") : "");
+      for (const l of M.LINKS) if (l.x) { const [a, b] = between(l), top = l.lift === M.LAST;
+        h += poly([[l.x[0], a], [l.x[1], a], [l.x[1], b], [l.x[0], b]].map(([x, y]) => [X(x), Y(y)]), top ? "later link" : "later"); }
+      for (const m of V.marks || []) h += (m.outline ? poly(pair(m.outline).map(([x, y]) => [X(x), Y(y)]), "later") : "") + (m.label ? text(X(m.at[0]), Y(m.at[1]) + 5, m.label, "start", "lbl mute") : "");
       if (V.flow) h += `<path class="flow" d="M${f1(X(V.flow.from[0]))} ${f1(Y(V.flow.from[1]))}H${f1(X(V.flow.to_x))}m-9 -6l9 6l-9 6"/>` + text(X(V.flow.to_x) + 12, Y(V.flow.from[1]) + 5, V.flow.label, "start", "lbl mute");
       const yd = Y(lo(1)) + 38, J = WALLS[IDS[0]].joints;
       WALLS[IDS[0]].bays.forEach((bay, b) => { h += `<path class="dim" d="M${f1(X(J[b]) + 1)} ${f1(yd - 5)}v10m0 -5H${f1(X(J[b + 1]) - 1)}m0 -5v10"/>` + text(X((J[b] + J[b + 1]) / 2), yd + 20, (J[b + 1] - J[b]).toFixed(3) + " m", "middle", "lbl mute"); });
@@ -72,8 +78,17 @@
         svg: sides.map(e => poly([P3(...e.p, z0), P3(...e.q, z0), P3(...e.q, z1), P3(...e.p, z1)], e.curve ? "s n" : e.end ? "e" : "s")).join("") + lid });
     }));
 
+    // links are drawn as plain blocks, after the wall behind them and before the wall in front
+    for (const l of M.LINKS) if (l.x) {
+      const [a, b] = between(l, true), z0 = l.z[0] * zs, z1 = l.z[1] * zs, [x0, x1] = l.x;
+      const svg = poly([P3(x1, a, z0), P3(x1, b, z0), P3(x1, b, z1), P3(x1, a, z1)], "e") + poly([P3(x0, b, z0), P3(x1, b, z0), P3(x1, b, z1), P3(x0, b, z1)], "s") + poly([P3(x0, a, z1), P3(x1, a, z1), P3(x1, b, z1), P3(x0, b, z1)], "t");
+      const back = [...new Set(l.touches.map(t => t[0]))].sort((p, q) => mid(q) - mid(p))[0], at = cells.map(c => c.w === back || (c.link && c.back === back)).lastIndexOf(true);
+      cells.splice(at + 1, 0, { w: l.id, b: 0, n: l.lift, link: l, back, ghost: "", svg });
+    }
+
     const index = r => r.idx || (r.idx = Object.fromEntries(r.tasks.map(t => [t.id, t])));
     function stateOf(r, w, b, n, d) { // what is happening to one block during day d (0 = first day)
+      if (M.LINK[w]) { const t = s => index(r)[`${w}-${s}`], day = Math.floor(t("P").start + 1e-6); return d >= day ? (d > day ? 4 : 3) : t("R").start < d + 1 ? 1 : t("F").start < d + 1 ? 2 : 0; }
       const slab = M.KIND === "slab", t = s => index(r)[`${w}-${n}${WALLS[w].bays[b].name}-${s}`], day = Math.floor(t("P").start + 1e-6);
       if (d >= day) return d > day ? 4 : 3;
       const set = t(n === FIRST ? "S" : "K").start < d + 1, bar = t(n === FIRST || slab ? "R" : "R1"), tied = bar.start < d + 1 && bar.end > bar.start;
@@ -82,7 +97,8 @@
     function view(r, d) {
       let h = "";
       for (const c of cells) { const s = stateOf(r, c.w, c.b, c.n, d);
-        h += `<g class="c${s}"><title>${nameOf(c.w)}, bay ${WALLS[c.w].bays[c.b].name}, ${M.WORDS.lift} ${c.n}: ${STATES[s].toLowerCase()}</title>${s ? c.svg : c.ghost}</g>`; }
+        if (c.link && !s) continue;
+        h += `<g class="c${s}"><title>${nameOf(c.w)}${c.link ? "" : `, bay ${WALLS[c.w].bays[c.b].name}`}, ${M.WORDS.lift} ${c.n}: ${STATES[s].toLowerCase()}</title>${s ? c.svg : c.ghost}</g>`; }
       const near = farFirst[farFirst.length - 1];
       if (!joined(near)) WALLS[near].bays.forEach((bay, b) => { const fp = footprint(near, b, true), p = P3((WALLS[near].joints[b] + WALLS[near].joints[b + 1]) / 2, Math.min(...fp.map(q => q[1])), 0); h += text(p[0] - 4, p[1] + 28, bay.name, "middle", "bay"); });
       for (const c of cells) if (joined(c.w) && c.n === M.LAST) { const fp = footprint(c.w, c.b, true), J = WALLS[c.w].joints, ys = fp.map(q => q[1]), p = P3((J[c.b] + J[c.b + 1]) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, TOP); h += text(p[0], p[1] + 6, label(c.w, c.b), "middle", "bay tag"); }
@@ -90,7 +106,7 @@
       return `<svg viewBox="0 0 ${f1(bx[2] - bx[0])} ${f1(bx[3] - bx[1])}" role="img" aria-label="The walls on day ${d + 1}, coloured by what is happening in each bay and lift">${h}</svg>`;
     }
     function caption(r, d) {
-      const list = a => a.length ? a.map(t => `${nameOf(t.w)} ${WALLS[t.w].bays[t.b].name}, ${t.n > M.LAST && !M.job.continues_above ? `clear of ${M.WORDS.lift} ${M.LAST}` : LIFTS.length > 1 ? `${M.WORDS.lift} ${t.n}` : ""}`.replace(/, $/, "")).join("; ") : "nothing";
+      const list = a => a.length ? a.map(t => t.link ? nameOf(t.w) : `${nameOf(t.w)} ${WALLS[t.w].bays[t.b].name}, ${t.n > M.LAST && !M.job.continues_above ? `clear of ${M.WORDS.lift} ${M.LAST}` : LIFTS.length > 1 ? `${M.WORDS.lift} ${t.n}` : ""}`.replace(/, $/, "")).join("; ") : "nothing";
       const pours = r.tasks.filter(t => t.kind === "pour"), day = t => Math.floor(t.start + 1e-6);
       return { done: pours.filter(t => day(t) <= d).length, pour: list(pours.filter(t => day(t) === d)),
         climb: list(r.tasks.filter(t => (t.kind === "climb" || t.set) && t.start < d + 1 - 1e-6 && t.end > d + 1e-6)) };

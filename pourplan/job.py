@@ -83,6 +83,24 @@ def structure_errors(d: dict) -> list[str]:
             out.append(f"wall {name}: follows is for walls, not slabs")
         if kind != "slab" and any(not b.get("runs") for b in w["bay"]):
             out.append(f"wall {name}: every bay needs runs (form lengths, one per face)")
+    link_ids = [k.get("id") for k in d.get("links", [])]
+    for k in d.get("links", []):
+        name = f"link {k.get('id', '?')}"
+        missing = {"id", "name", "lift", "touches", "volume_m3", "rebar_t", "height", "form_days"} - k.keys()
+        if missing:
+            out.append(f"{name}: missing {', '.join(sorted(missing))}")
+            continue
+        if k["lift"] not in nos:
+            out.append(f"{name}: there is no lift {k['lift']}")
+        for w, b in k["touches"]:
+            if b not in [x.get("name") for y in walls if y.get("id") == w for x in y.get("bay", [])]:
+                out.append(f"{name}: touches {w} {b}, which doesn't exist")
+        if set(k.get("after", [])) - set(link_ids):
+            out.append(f"{name}: comes after a link that doesn't exist")
+        if k["id"] in ids or link_ids.count(k["id"]) > 1:
+            out.append(f"{name}: id is used twice")
+        if ("x" in k) != ("z" in k) or ("x" in k and len({t[0] for t in k["touches"]}) != 2):
+            out.append(f"{name}: to be drawn it needs x, z and exactly two walls")
     return out
 
 

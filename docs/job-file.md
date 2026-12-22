@@ -32,12 +32,24 @@ For a slab, each strip is one `[[walls]]` entry.
 | `volume_m3` | One per lift. Shared between bays by plan area |
 | `rebar_t` | One per lift. If the list is short, the last one is reused |
 | `rebar_by_bay` | `{ 2 = [..] }`: exact tonnes by bay for a lift, when the shop drawings give them |
-| `bay` | One per bay: `name`, `runs` (form length on each face; for slabs, the outside edges only, and it can be left out), and optionally `area`, `ends`, `curved`, `boxouts`, `extra_first` (added height in the first lift) |
+| `bay` | One per bay: `name`, `runs` (form length on each face), `optional_runs` (faces normally poured against rock or old concrete, formed only when `formOptional` is on; for slabs, the outside edges only, and it can be left out), and optionally `area`, `ends`, `curved`, `boxouts`, `extra_first` (added height in the first lift) |
+
+## `[[links]]`
+
+Pours that join walls after the walls are up: cross-walls, beams, slabs between walls.
+
+| Field | Meaning |
+|---|---|
+| `id`, `name`, `lift` | Short id, the name people use, and the lift it belongs to |
+| `touches` | `[[wall id, bay name], ...]`. It is formed once those bays' forms have moved on, and poured `adjGap` days after them |
+| `after` | Ids of links that must be poured first |
+| `volume_m3`, `rebar_t`, `height`, `form_days` | Quantities, pour height, and days to form (with shoring) |
+| `x`, `z` | Optional, for the pictures: `[from, to]` along the walls and above the first lift's base |
 
 ## Settings
 
 `pourCrews` bays at once, `overtime` hours, `nights` ("none", "pour", "all"), `setsPerWall`, `riseRate` m/h, `pourRate` m3/h,
-`pourSetup` h, `bayOrder` ("alt", "prog", "infillFirst"), `adjGap` days beside a neighbour, `cureDays`, `stopDays` per stop-end,
+`pourSetup` h, `bayOrder` ("alt", "prog", "infillFirst"), `adjGap` days beside a neighbour, `liftGap` days before the next lift on top (default 0), `formOptional`, `cureDays`, `stopDays` per stop-end,
 `closeDays`, `firstSetDays`, `suspDays`, `gang` panels per pick, `pickMin`, `craneHrs`, `cranes`, `bracketSpacing`, `rebarRate`
 t per crew-day, `rebarCrews`, `formCrews`, `pretie` share of rebar tied while curing, `stripDays`, `zoneLag` (follow bay by bay),
 `strict` (follow the pour, not the forms), `shareStarters`, `missingRebarFactor`, `edgeRate` m of slab edge form per hour.

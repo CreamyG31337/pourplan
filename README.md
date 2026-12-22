@@ -33,7 +33,8 @@ doesn't. Start from the closest example; every field is in [docs/job-file.md](do
 
 ## What it does and doesn't do
 
-- Pours follow the neighbour waiting time and don't stop part-way. Walls can wait for the ones alongside to be a lift higher.
+- Pours follow the neighbour waiting time and don't stop part-way. Walls can wait for the ones alongside to be a lift higher,
+  and pieces between walls (beams, slabs, cross-walls) wait for the walls they join.
   With climbing forms, nobody works beside a bay being lifted.
 - Pour length is lift height / rise rate, or volume / pump rate if that is longer, plus setup. Slabs use the pump rate only.
 - Each schedule is the best of 16 dispatch rules, not a proven best. Treat a day or two as no difference.

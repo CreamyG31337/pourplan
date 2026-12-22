@@ -97,7 +97,7 @@ figure svg{display:block;width:100%;height:auto}
 .later{fill:none;stroke:var(--mute);stroke-dasharray:4 4}.dim{fill:none;stroke:var(--mute)}.flow{fill:none;stroke:var(--steel);stroke-width:2.5}
 .day polygon{stroke:var(--bg);stroke-width:.8;stroke-linejoin:round}
 .day .t{fill:var(--c)}.day .s{fill:color-mix(in srgb,var(--c) 84%,#000)}.day .e{fill:color-mix(in srgb,var(--c) 66%,#000)}
-.day .n{stroke:none}.day .c0 polygon{fill:none;stroke:var(--mute);stroke-dasharray:3 5}
+.link{stroke:var(--red)}.day .n{stroke:none}.day .c0 polygon{fill:none;stroke:var(--mute);stroke-dasharray:3 5}
 .c1{--c:var(--steel)}.c2{--c:var(--yel)}.c3{--c:var(--red)}.c4{--c:light-dark(#b9bcc0,#9a9ea4)}
 .key em.k0{border:1px solid var(--mute)}.key em.c1,.key em.c2,.key em.c3,.key em.c4{background:var(--c)}
 .dayrow{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:16px;align-items:center;margin-top:18px}
@@ -204,6 +204,8 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
       <label>Bay pour order
         <select id="bayOrder"><option value="alt">Every other bay first, then the gaps</option><option value="prog">In order, end to end</option></select></label>
       <details class="more"><summary>More settings</summary><div>
+      <label for="liftGap" data-kind="lifts">Days before the next @@lift@@ on top <output id="oLift"></output>
+        <input type="range" id="liftGap" min="0" max="7" step="0.5"></label>
       <label for="adjGap">Days before pouring against a neighbour <output id="oGap"></output>
         <input type="range" id="adjGap" min="0.5" max="7" step="0.5"></label>
       <label for="cureDays">Cure before the forms move <output id="oCure"></output>
@@ -223,6 +225,7 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
         <input type="range" id="rebarRate" min="3" max="8" step="0.5"></label>
       <label class="chk" data-kind="follows"><input type="checkbox" id="zoneLag"><span>Following walls wait bay by bay<small>Off: they wait for the whole length</small></span></label>
       <label class="chk" data-kind="follows"><input type="checkbox" id="strict"><span>Stricter wait<small>Following walls wait until the walls they follow have <i>poured</i> the next lift</small></span></label>
+      <label class="chk" data-kind="optional"><input type="checkbox" id="formOptional"><span>Form the optional faces too<small>Faces that can be poured against rock or old concrete</small></span></label>
       <label class="chk" data-kind="starters"><input type="checkbox" id="shareStarters"><span>Share starter blocks<small>The first walls' starter blocks are reused on the walls that follow</small></span></label>
       </div></details>
       <div class="btns"><button type="button" id="bRec">Reset</button></div>
@@ -287,10 +290,10 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
 <script>
 {
   const M = window.PLAN, $ = id => document.getElementById(id);
-  const F = ["setsPerWall","bayOrder","adjGap","stopDays","gang","pickMin","craneHrs","cureDays","pretie","nights","pourCrews","overtime","riseRate","rebarRate","zoneLag","strict","shareStarters"];
+  const F = ["setsPerWall","bayOrder","adjGap","stopDays","gang","pickMin","craneHrs","cureDays","pretie","nights","pourCrews","overtime","riseRate","rebarRate","zoneLag","strict","shareStarters","liftGap","formOptional"];
   const NAMES = Object.fromEntries(M.IDS.map(w => [w, M.WALLS[w].name.replace(/ wall$/i, '')])), NB = Math.max(...M.IDS.map(w => M.WALLS[w].bays.length)), S = window.PICS;
   const SLAB = M.KIND === "slab", CLIMBING = M.KIND === "climbing", HAS = { [M.KIND]: true, follows: M.IDS.some(w => M.WALLS[w].follows.length) };
-  HAS.starters = CLIMBING && HAS.follows;
+  HAS.starters = CLIMBING && HAS.follows; HAS.lifts = M.LIFTS.length > 1; HAS.optional = M.IDS.some(w => M.WALLS[w].bays.some(b => b.optional_runs));
   document.querySelectorAll("[data-kind]").forEach(e => { if (!e.dataset.kind.split(" ").some(k => HAS[k])) e.remove(); });
   const notes = [M.IDS.length > 1 && !M.IDS.some(w => M.touching(w).length) && "The @@walls@@ are drawn further apart than they are, so you can see them all.", S.stretched && "Heights are exaggerated."].filter(Boolean);
   $("viewNote").textContent = notes.join(" ");
@@ -317,6 +320,8 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
       const own = r.tasks.filter(t => t.w === w && t.b === b && t.dur > 0 && t.n <= M.LAST);
       h += `<div class="lane${b === 0 ? " first" : ""}"><div class="lab">${b === 0 ? NAMES[w] + " " : "<small>" + NAMES[w] + "</small> "}${B}</div><div class="track">${own.map(blk).join("")}</div></div>`;
     });
+    if (M.LINKS.length) M.LINKS.forEach((l, i) => { const own = r.tasks.filter(t => t.w === l.id && t.dur > 0);
+      h += `<div class="lane${i === 0 ? " first" : ""}"><div class="lab" title="${l.name}"><small>${l.name}</small></div><div class="track">${own.map(blk).join("")}</div></div>`; });
     const cr = r.tasks.filter(t => t.res === "crane");
     if (cr.length) h += `<div class="lane first"><div class="lab">Crane</div><div class="track">${cr.map(t => `<div class="blk k-climb" style="${pos(t)}" title="${t.id}"></div>`).join("")}</div></div>`;
     $("gantt").innerHTML = h;
@@ -449,7 +454,7 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
   let job = 0;
   function render() {
     const p = read(), mine = ++job, put = (id, s) => { const e = $(id); if (e) e.textContent = s; };
-    put("oSets", p.setsPerWall); put("oOver", p.overtime + " h"); put("oGap", p.adjGap + " d"); put("oStop", p.stopDays + " d");
+    put("oSets", p.setsPerWall); put("oOver", p.overtime + " h"); put("oGap", p.adjGap + " d"); put("oLift", p.liftGap + " d"); put("oStop", p.stopDays + " d");
     put("oPick", p.pickMin + " min"); put("oCrane", p.craneHrs + " h");
     put("oCure", p.cureDays + " d"); put("oPre", Math.round(p.pretie * 100) + "%");
     put("oPour", p.pourCrews); put("oRise", p.riseRate + " m/h"); put("oReb", p.rebarRate + " t");

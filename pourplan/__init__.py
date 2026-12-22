@@ -2,5 +2,5 @@
 from .job import Job, check, load, outline_area
 from .page import build
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __all__ = ["Job", "load", "check", "build", "outline_area"]

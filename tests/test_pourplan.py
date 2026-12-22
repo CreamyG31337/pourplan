@@ -51,6 +51,47 @@ def test_slab_is_a_checkerboard(tmp_path):
     assert r["finish"]["inOrder"] > r["finish"]["base"] + 6
 
 
+LINK = """
+[[links]]
+id = "X"
+name = "Cross-beam"
+lift = 2
+touches = [["N", "2"], ["P", "A"]]
+volume_m3 = 10
+rebar_t = 1
+height = 1
+form_days = 2
+x = [6.5, 7.5]
+z = [4, 5]
+"""
+
+
+def with_link(tmp_path, extra="", defaults="adjGap = 3\\nliftGap = 5"):
+    f = edited(tmp_path, "adjGap = 3", defaults.replace("\\n", "\n"))
+    f.write_text(f.read_text("utf-8") + LINK + extra, "utf-8")
+    return f
+
+
+def test_links_and_waiting_between_lifts(tmp_path, result):
+    r = run(tmp_path, with_link(tmp_path))
+    assert r["problems"] == [] and r["svg"] == 0
+    assert r["pours"] == 13 and r["lastDay"]["done"] == 13
+    assert r["finish"]["base"] > result["finish"]["base"]
+    assert r["q"]["volume"] == result["q"]["volume"] + 10
+
+
+def test_optional_faces_only_count_when_asked(tmp_path, result):
+    f = edited(tmp_path, '{ name = "1", runs = [6, 6], ends', '{ name = "1", runs = [6], optional_runs = [6], ends')
+    assert run(tmp_path, f)["q"]["tot"]["brackets"] == result["q"]["tot"]["brackets"] - 5
+
+
+@pytest.mark.parametrize("old,new,message", [('["P", "A"]', '["P", "Z"]', "doesn't exist"), ("lift = 2", "lift = 9", "no lift 9"), ("form_days = 2\n", "", "missing form_days")])
+def test_bad_links_are_explained(tmp_path, capsys, old, new, message):
+    f = with_link(tmp_path)
+    f.write_text(f.read_text("utf-8").replace(LINK, LINK.replace(old, new)), "utf-8")
+    assert main(["check", str(f)]) == 1 and message in capsys.readouterr().out
+
+
 def test_touching_and_following_the_same_wall_is_refused(tmp_path, capsys):
     f = edited(tmp_path, 'follows = ["N"]', 'follows = ["N"]\ntouches = ["N"]')
     assert main(["check", str(f)]) == 1 and "both touch and follow" in capsys.readouterr().out
