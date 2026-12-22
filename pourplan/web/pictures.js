@@ -80,7 +80,7 @@
         h += `<g class="c${s}"><title>${nameOf(c.w)}, bay ${WALLS[c.w].bays[c.b].name}, Lift ${c.n}: ${STATES[s].toLowerCase()}</title>${s ? c.svg : c.ghost}</g>`; }
       const near = farFirst[farFirst.length - 1];
       WALLS[near].bays.forEach((bay, b) => { const fp = footprint(near, b, true), p = P3((WALLS[near].joints[b] + WALLS[near].joints[b + 1]) / 2, Math.min(...fp.map(q => q[1])), 0); h += text(p[0] - 4, p[1] + 28, bay.name, "middle", "bay"); });
-      for (const w of farFirst) { const p = P3(lo(0), mid(w) + spread[w], TOP); h += text(p[0] - 4, p[1] - 12, WALLS[w].name, "start"); }
+      for (const w of farFirst) { const p = P3(lo(0), mid(w) + spread[w], TOP); h += text(p[0] - 4, p[1] - 21, WALLS[w].name, "start"); }
       return `<svg viewBox="0 0 ${f1(bx[2] - bx[0])} ${f1(bx[3] - bx[1])}" role="img" aria-label="The walls on day ${d + 1}, coloured by what is happening in each bay and lift">${h}</svg>`;
     }
     function caption(r, d) {

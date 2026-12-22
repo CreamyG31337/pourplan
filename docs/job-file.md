@@ -7,7 +7,7 @@ TOML. Metres, tonnes, m3. `x` runs along the walls, `y` across (up on the plan).
 | `title`, `subtitle` | Page title and the small line above the heading |
 | `shift_hours` | Day shift length, default 10. A night shift is the same length, 12 hours later |
 | `continues_above` | true when the walls carry on above the last lift listed. Only changes the wording |
-| `page` | Optional: your own HTML page instead of the general one |
+| `page` | Optional: your own HTML page instead of the general one. Start from `pourplan/web/template.html`. Put `@@SCRIPTS@@` where the engine goes; it defines `PLAN` and `PICS` |
 | `[sources]` | Which drawing or table each number came from. Shown on the page |
 | `[form]` | `panel` width, `filler` (narrower gaps are timber), `curved_brackets`, `max_height`, `min_height` |
 | `[[lifts]]` | `no` (counting up by one), `height`, and optionally `top` elevation |

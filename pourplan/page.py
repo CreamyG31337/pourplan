@@ -62,19 +62,17 @@ def render(job: Job, url: str = "") -> str:
         if need is not None and n != need:
             raise ValueError(f"{own or 'template.html'}: expected {need} of {pattern!r}, found {n}")
 
-    if own:  # a page written for this job, which loads its own model.js and shapes.js
-        put(r'<script src="model\.js"></script>\n<script src="shapes\.js"></script>', scripts)
-    else:
+    if not own:
         put(r"<title>.*?</title>", f"<title>{html.escape(d['title'])}</title>")
-        put(r"@@SCRIPTS@@", scripts)
         put(r"@@NOTES@@", _notes(d))
         put(r"@@SUBTITLE@@", html.escape(d.get("subtitle", "")))
         put(r"@@URL@@", html.escape(url))
         put(r"@@NORTH@@", north_arrow(d["view"]["north_deg"]) if "north_deg" in d.get("view", {}) else "")
-    # nothing on the page may load from the internet
-    put(r'<link [^>]*fonts\.g[^>]*>\n', "", None)
-    put(r'<meta name="claude:search"[^>]*>\n', "", None)
-    put(r'<script type="module">const h=self\.claude.*?</script>\n', "", None)
+    # Nothing may load from the internet. Stop rather than strip it: a dropped web font changes the page without a word.
+    outside = re.findall(r'<(?:link|script|img|iframe)\b[^>]*?(?:href|src)\s*=\s*["\']?((?:https?:)?//[^"\'\s>]+)', s, re.I)
+    if outside:
+        raise ValueError(f"{own or 'template.html'} loads {', '.join(outside)}. Embed it in the page instead")
+    put(r"@@SCRIPTS@@", scripts)
     if "darkreader-lock" not in s:
         s = s.replace("<head>\n", '<head>\n<meta name="darkreader-lock">\n', 1)
     if "Archivo" in s:

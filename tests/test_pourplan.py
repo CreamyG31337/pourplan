@@ -94,6 +94,22 @@ def test_page_is_self_contained():
         assert bad not in s
 
 
+def own_page(tmp_path, head=""):
+    (tmp_path / "own.html").write_text(f"<!DOCTYPE html>\n<html><head>\n{head}<title>Mine</title><style>\np{{font-family:Archivo}}</style></head>"
+                                       "<body>@@SCRIPTS@@</body></html>", "utf-8")
+    return render(load(edited(tmp_path, 'title = "Example: wall and pier"', 'title = "x"\npage = "own.html"')))
+
+
+def test_a_job_can_bring_its_own_page(tmp_path):
+    s = own_page(tmp_path)
+    assert "<title>Mine</title>" in s and "PourPlan.create(" in s and "font/woff2;base64" in s and "@@" not in s
+
+
+def test_a_page_that_loads_from_the_internet_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="fonts.example.com"):
+        own_page(tmp_path, '<link href="https://fonts.example.com/css?family=Lato" rel="stylesheet">')
+
+
 def test_text_from_the_job_file_cannot_break_the_page(tmp_path):
     s = render(load(edited(tmp_path, 'name = "Pier"', 'name = "Pier</script><b>"')))
     assert "Pier</script>" not in s
