@@ -1,0 +1,60 @@
+# Made-up example: a short pier behind a longer wall. Metres, tonnes, m3.
+title = "Example: wall and pier"
+subtitle = "Made-up job · two walls, two lifts"
+
+[sources]
+all = "Invented numbers, for testing."
+
+[form]
+panel = 2.4
+max_height = 4.0
+min_height = 2.0
+
+[[lifts]]
+no = 1
+top = 103.0
+height = 3.0
+[[lifts]]
+no = 2
+top = 106.0
+height = 3.0
+
+[defaults]
+adjGap = 3
+pourCrews = 1
+
+[[walls]]
+id = "N"
+name = "North wall"
+joints = [0, 6, 12, 18, 24]
+volume_m3 = [72, 72]
+rebar_t = [7.2, 6.0]
+face_a = [[0, 8], [24, 8]]
+face_b = [[0, 9], [24, 9]]
+bay = [
+  { name = "1", runs = [6, 6], ends = [1.0] },
+  { name = "2", runs = [6, 6] },
+  { name = "3", runs = [6, 6] },
+  { name = "4", runs = [6, 6], ends = [1.0] },
+]
+
+[[walls]]
+id = "P"
+name = "Pier"
+follows = ["N"]
+joints = [4, 12, 20]
+volume_m3 = [94, 94]
+rebar_t = [5.0]
+face_a = [[4, 2], [10, 2], [10, 1.5], [11, 1.5], [11, 2], [20, 2]]
+face_b = [[4, 0], [20, 0]]
+bay = [
+  { name = "A", runs = [8, 8], ends = [2.0], boxouts = 1 },
+  { name = "B", runs = [8, 8], ends = [2.0] },
+]
+
+[view]
+north_deg = 0
+
+[[notes]]
+title = "Confirm before ordering"
+items = ["Bracket spacing against the pour rate.", "Crane reach to the pier."]

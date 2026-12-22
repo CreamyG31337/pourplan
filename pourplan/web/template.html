@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pourplan</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#5c5c5c,#a9a9a9);--line:light-dark(#dcdcdc,#333);--red:#e4002b;--yel:#ffcc00;--steel:light-dark(#2f5d8a,#6fa3d6);--form:light-dark(#8a8f96,#7d838b);--pour:light-dark(#222,#e9e9e9);--cure:light-dark(#ece7da,#3a372f);--panel:light-dark(#f4f4f4,#181818)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,52px);max-width:24ch}
+h2{font-size:clamp(24px,3vw,34px);border-top:6px solid var(--ink);padding-top:.5em}
+h3{font-size:18px;margin:1.2em 0 .3em}
+p{max-width:70ch}
+.lede{font-size:18px;max-width:70ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0;border-top:2px solid var(--ink);margin-top:24px}
+.fig{padding:14px 16px 14px 0;border-bottom:1px solid var(--line)}
+.fig b{display:block;font-family:Archivo;font-stretch:112%;font-weight:800;font-size:clamp(34px,4.4vw,48px);line-height:1}
+.fig b.acc{color:var(--red)}
+.fig span{font-size:14px;color:var(--mute)}
+.top{background:var(--yel);color:#111}
+.top .fig span,.top .note{color:#3a3300}
+.top .figs{border-color:#111}.top .fig{border-color:#d4a900}
+.top h1,.top .lede{color:#111}
+.note{font-size:13px;color:var(--mute)}
+nav.scroll{display:flex;gap:18px;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);white-space:nowrap}
+nav a{flex:none;color:var(--ink);font-weight:600;text-decoration:none;font-size:15px}
+nav a:hover{text-decoration:underline}
+.scroll{overflow-x:auto}
+/* gantt */
+.gantt{margin-top:12px}
+.axis,.lane{display:grid;grid-template-columns:minmax(120px,170px) minmax(0,1fr);align-items:center}
+.lane{border-bottom:1px solid var(--line);min-height:26px}
+.lane.first{border-top:2px solid var(--ink)}
+.lab{font-size:13px;font-weight:600;padding-right:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab small{font-weight:400;color:var(--mute)}
+.track{position:relative;height:24px}
+.blk{position:absolute;top:2px;height:15px;border-radius:2px;font-size:10px;line-height:15px;overflow:hidden;white-space:nowrap;text-align:center}
+.blk.k-rebar{top:auto;bottom:1px;height:5px}
+.k-rebar{background:var(--steel);color:#fff}
+.k-climb{background:var(--yel);color:#111}
+.k-form{background:var(--form);color:#fff}
+.k-pour{background:var(--pour);color:var(--bg);font-weight:700;min-width:11px;z-index:1}
+.k-cure{background:repeating-linear-gradient(135deg,var(--cure) 0 4px,transparent 4px 8px);outline:1px solid var(--line)}
+.ticks{position:relative;height:22px;font-size:12px;color:var(--mute)}
+.ticks i{position:absolute;top:0;transform:translateX(-50%);font-style:normal}.ticks i.end{transform:translateX(-100%)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;margin:10px 0 0}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key em{display:inline-block;width:22px;height:12px;border-radius:2px}
+.key em.k-rebar{height:5px}
+/* controls */
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 28px;background:var(--panel);padding:18px;margin-top:18px}
+.ctl label{display:block;font-size:14px;font-weight:600}
+.ctl label small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.ctl input[type=range]{width:100%;height:32px;accent-color:var(--red)}
+.ctl select{font:16px Archivo,sans-serif;width:100%;min-height:44px;margin-top:4px;padding:6px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.ctl output{font-weight:700;color:var(--red)}
+.ctl label.chk{display:flex;gap:10px;align-items:flex-start}
+.chk input{width:22px;height:22px;margin-top:2px;accent-color:var(--red)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;grid-column:1/-1}
+button{font:600 15px Archivo,sans-serif;min-height:44px;padding:0 18px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+/* bars */
+.bars{margin-top:14px}
+.bar{display:grid;grid-template-columns:minmax(150px,340px) minmax(0,1fr);gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+.bar .t{font-size:14px}
+.bar .v{position:relative;height:24px}
+.bar .v i{position:absolute;left:0;top:3px;bottom:3px;background:var(--form)}
+.bar.rec .v i{background:var(--red)}
+.bar .v b{position:absolute;top:0;font-size:13px;line-height:24px;padding-left:6px;white-space:nowrap}
+/* tables */
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:10px}
+th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink)}
+td.n{font-weight:700;white-space:nowrap}
+tr.rec td{background:light-dark(#fff3c4,#2e2a14)}
+ol.steps{padding-left:0;list-style:none;counter-reset:s;display:grid;gap:0;margin:14px 0 0}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:56px minmax(0,1fr);border-bottom:1px solid var(--line);padding:12px 0}
+ol.steps li::before{content:counter(s);font-family:Archivo;font-stretch:112%;font-weight:800;font-size:34px;line-height:1;color:var(--red)}
+ol.steps b{display:block}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px 40px}
+ul{padding-left:1.1em}li{margin:.25em 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.axis,.lane{grid-template-columns:96px minmax(0,1fr)}.lab{font-size:11px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.pset{display:none}
+/* pictures */
+figure{margin:22px 0 0}figcaption{font-size:15px;max-width:70ch;margin-top:8px}
+figure svg{display:block;width:100%;height:auto}
+.lbl{font-size:14px;fill:currentColor}.lbl.mute{fill:var(--mute)}.bay{font-size:19px;font-weight:700;fill:currentColor}
+.first{fill:var(--steel);stroke:var(--bg);stroke-width:1.5}.second{fill:var(--yel);stroke:var(--bg);stroke-width:1.5}
+.bay.on1,.bay.on2{stroke:none}.bay.on1{fill:light-dark(#fff,#0e0e0e)}.bay.on2{fill:#111}
+.later{fill:none;stroke:var(--mute);stroke-dasharray:4 4}.dim{fill:none;stroke:var(--mute)}.flow{fill:none;stroke:var(--steel);stroke-width:2.5}
+.day polygon{stroke:var(--bg);stroke-width:.8;stroke-linejoin:round}
+.day .t{fill:var(--c)}.day .s{fill:color-mix(in srgb,var(--c) 84%,#000)}.day .e{fill:color-mix(in srgb,var(--c) 66%,#000)}
+.day .n{stroke:none}.day .c0 polygon{fill:none;stroke:var(--mute);stroke-dasharray:3 5}
+.c1{--c:var(--steel)}.c2{--c:var(--yel)}.c3{--c:var(--red)}.c4{--c:light-dark(#b9bcc0,#9a9ea4)}
+.key em.k0{border:1px solid var(--mute)}.key em.c1,.key em.c2,.key em.c3,.key em.c4{background:var(--c)}
+.dayrow{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:16px;align-items:center;margin-top:18px}
+.dayrow b{font-size:30px;font-weight:800;font-stretch:112%;min-width:4.2em}.dayrow input{width:100%;height:32px;accent-color:var(--red)}
+.now{margin:8px 0 0;font-size:15px;max-width:none;min-height:3.2em}.now b{display:inline-block;min-width:5.6em}
+.mat{fill:var(--line)}.conc{fill:light-dark(#b9bcc0,#9a9ea4)}.wet{fill:var(--red)}.panel{fill:var(--yel);stroke:var(--ink);stroke-width:.8}
+.strut,.up{fill:none;stroke:var(--ink);stroke-width:1.6}.up{stroke:var(--red);stroke-width:2.5}.bar1{fill:none;stroke:var(--steel);stroke-width:1.6}.cone{stroke:var(--ink);stroke-width:4}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:0 14px;font-size:14px;margin-top:6px}.four b{display:block}
+dl.words{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px 36px;margin:14px 0 0}dl.words dt{font-weight:700}dl.words dd{margin:0;font-size:15px}
+.quick{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.quick button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.result{font-size:18px;margin:16px 0 0;max-width:none}.result b{color:var(--red);font-size:22px}
+details.more{grid-column:1/-1}details.more summary{cursor:pointer;font-weight:600;min-height:32px}
+@media(max-width:600px){.lbl{font-size:23px}.bay{font-size:28px}.four{font-size:12px}.dayrow{grid-template-columns:auto 1fr}.dayrow input{grid-column:1/-1}}
+details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 28px;margin-top:10px}
+@media print{
+  @page{size:17in 11in;margin:0.45in}
+  :root{color-scheme:light;--bg:#fff;--ink:#111;--mute:#555;--line:#ccc;--steel:#2f5d8a;--form:#8a8f96;--pour:#222;--cure:#e6e0d0;--panel:#f4f4f4}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{font-size:12.5px}
+  nav,.ctl,.screen,.quick,.dayrow button,.dayrow input{display:none!important}
+  figure{break-inside:avoid}#planFig svg{max-width:9.6in}#dayView svg{max-width:9in}#climbFig{max-width:10in}#shape,#schedule{break-inside:auto}
+  .pset{display:block;break-inside:avoid}span.pset{display:inline}
+  .pset h3{margin-top:8px}
+  #psetTab{margin-top:4px}
+  #psetTab tbody{display:grid;grid-template-columns:1fr 1fr;column-gap:36px}
+  #psetTab tr{display:grid;grid-template-columns:15em minmax(0,1fr)}
+  #psetTab th,#psetTab td{padding:4px 8px 4px 0;border-bottom:1px solid var(--line);width:auto!important}
+  .band{padding:14px 0}
+  .wrap{max-width:none}
+  .top{padding:14px 18px}
+  h1{font-size:34px;max-width:none}h2{font-size:22px}
+  p,.lede{max-width:none}
+  .gantt{min-width:0!important;break-inside:avoid}
+  .lane{min-height:20px}.track{height:20px}.blk{height:13px;line-height:13px}
+  #qty,#levers,#confirm,#basis{break-inside:avoid-page}
+  h2,h3{break-after:avoid}
+  ol.steps li,tr{break-inside:avoid}
+  .two{grid-template-columns:1fr 1fr}
+}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap">
+    <p class="note" style="margin:0 0 10px">@@SUBTITLE@@</p>
+    <h1 id="hHead"></h1>
+    <p class="lede" id="hLede"></p>
+    <div class="figs">
+      <div class="fig"><b id="fFin">–</b><span>days to the last pour, these settings</span></div>
+      <div class="fig"><b id="fOne" class="acc">–</b><span>days pouring one bay at a time on day shift</span></div>
+      <div class="fig"><b id="fPours">45</b><span>separate pours</span></div>
+      <div class="fig"><b id="fBr">–</b><span>climbing brackets</span></div>
+      <div class="fig"><b id="fLong">–</b><span>hours for the longest pour, with setup</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#shape">What we're building</a><a href="#schedule">Schedule</a><a href="#qty">How much formwork</a><a href="#levers">What saves time</a><a href="#order">Order list</a><a href="#notes">Notes</a>
+</nav>
+
+<section class="band" id="shape">
+  <div class="wrap">
+    <h2>What we're building</h2>
+    <figure id="planFig"><div id="plan"></div>
+      <figcaption>Looking down on the walls. Joints split each wall into bays. The two colours show which bays are poured first and which fill the gaps when bays are poured alternately.</figcaption></figure>
+    <figure id="climbFig"><div id="climb"></div>
+      <div class="four"><span><b>1. Pour</b>Forms hold the wet concrete. Anchors are cast in near the top.</span><span><b>2. Cure</b>Wait for strength. Tie some of the next lift's rebar meanwhile.</span><span><b>3. Climb</b>The crane lifts the forms up and hangs them on those anchors.</span><span><b>4. Pour again</b>Close the forms and pour the next lift on top.</span></div></figure>
+    <dl class="words">
+      <div><dt>Lift</dt><dd>One layer of wall.</dd></div>
+      <div><dt>Bay</dt><dd>One length of wall between joints. One bay of one lift is one pour.</dd></div>
+      <div><dt>Set of forms</dt><dd>The formwork for one bay, both faces. With a set for every bay, forms climb in place.</dd></div>
+      <div><dt>Rise rate</dt><dd>How fast the concrete climbs inside the forms. Too fast and the pressure overloads them.</dd></div>
+      <div><dt>Stop-end</dt><dd>The temporary bulkhead closing the end of a bay when the one beside it isn't poured yet.</dd></div>
+      <div><dt>One lift behind</dt><dd>Some walls wait until the walls beside them are a lift higher, so the crane has room.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="band" id="schedule">
+  <div class="wrap">
+    <h2>Schedule<span class="screen">: try it</span></h2>
+    <p class="screen">Pick a way of pouring, press play, and watch the walls go up. Everything below recalculates.</p>
+    <div class="quick" id="quick"></div>
+    <p class="result" id="result" aria-live="polite"></p>
+    <div class="ctl" id="ctl">
+      <label for="pourCrews">Bays poured at the same time <output id="oPour"></output>
+        <input type="range" id="pourCrews" min="1" max="3" step="1">
+        <small>Each needs its own pour crew</small></label>
+      <label for="overtime">Overtime allowed on a pour <output id="oOver"></output>
+        <input type="range" id="overtime" min="0" max="6" step="0.5">
+        <small>Hours a pour may run past the 10-hour day shift</small></label>
+      <label>Night shift
+        <select id="nights"><option value="none">None</option><option value="pour">A night pour crew</option><option value="all">All crews, both shifts</option></select>
+        <small>With a night crew, pours can start or finish at any hour</small></label>
+      <label for="setsPerWall">Sets of forms per wall <output id="oSets"></output>
+        <input type="range" id="setsPerWall" min="1" max="5" step="1">
+        <small>With fewer than one per bay, a set is stripped and moved to the next bay</small></label>
+      <label for="riseRate">Rise rate <output id="oRise"></output>
+        <input type="range" id="riseRate" min="0.3" max="1.5" step="0.05">
+        <small>Limited by pressure on the forms; the supplier confirms</small></label>
+      <label>Bay pour order
+        <select id="bayOrder"><option value="alt">Every other bay first, then the gaps</option><option value="prog">In order, end to end</option></select></label>
+      <details class="more"><summary>More settings</summary><div>
+      <label for="adjGap">Days before pouring against a neighbour <output id="oGap"></output>
+        <input type="range" id="adjGap" min="0.5" max="7" step="0.5"></label>
+      <label for="cureDays">Cure before climbing <output id="oCure"></output>
+        <input type="range" id="cureDays" min="1" max="4" step="0.5">
+        <small>Until the anchors can carry the forms, as set by the designer</small></label>
+      <label for="stopDays">Time to build a stop-end <output id="oStop"></output>
+        <input type="range" id="stopDays" min="0.25" max="1.5" step="0.25"></label>
+      <label>Width lifted by the crane
+        <select id="gang"><option value="1">1 panel</option><option value="2">2 panels</option></select></label>
+      <label for="pickMin">Crane time per pick <output id="oPick"></output>
+        <input type="range" id="pickMin" min="20" max="60" step="5"></label>
+      <label for="craneHrs">Crane hours a day for formwork <output id="oCrane"></output>
+        <input type="range" id="craneHrs" min="3" max="10" step="0.5"></label>
+      <label for="pretie">Next lift's rebar tied during cure <output id="oPre"></output>
+        <input type="range" id="pretie" min="0" max="0.8" step="0.1"></label>
+      <label for="rebarRate">Rebar tied per crew per day <output id="oReb"></output>
+        <input type="range" id="rebarRate" min="3" max="8" step="0.5"></label>
+      <label class="chk"><input type="checkbox" id="zoneLag"><span>Following walls wait bay by bay<small>Off: they wait for the whole length</small></span></label>
+      <label class="chk"><input type="checkbox" id="strict"><span>Stricter wait<small>Following walls wait until the walls they follow have <i>poured</i> the next lift</small></span></label>
+      <label class="chk"><input type="checkbox" id="shareStarters"><span>Share starter blocks<small>The first walls' starter blocks are reused on the walls that follow</small></span></label>
+      </div></details>
+      <div class="btns"><button type="button" id="bRec">Reset</button></div>
+    </div>
+
+    <figure class="day"><div class="dayrow"><button type="button" id="play">Play</button><b id="dayNo"></b><input type="range" id="day" min="0" step="1" aria-label="Day"></div>
+      <div class="key"><span><em class="k0"></em>Not started</span><span><em class="c1"></em>Rebar</span><span><em class="c2"></em>Forms on</span><span><em class="c3"></em>Pouring</span><span><em class="c4"></em>Poured</span></div>
+      <p class="now" id="now"></p>
+      <div id="dayView"></div>
+      <figcaption>The walls are drawn further apart than they are, so you can see them all.</figcaption></figure>
+
+    <h3>The same schedule as a chart</h3>
+    <p>Calendar days from the first rebar, working 7 days a week, one row per bay. The thin blue line under each row is that bay's rebar. A bay is poured against a neighbour only after the waiting time.</p>
+    <div class="scroll"><div class="gantt" id="gantt" style="min-width:680px"></div></div>
+    <div class="key">
+      <span><em class="k-rebar"></em>Rebar</span><span><em class="k-climb"></em>Crane: set or climb forms</span><span><em class="k-form"></em>Close, align, stop-ends, cones, survey · suspended platforms</span><span><em class="k-pour"></em>Pour (lift no.)</span><span><em class="k-cure"></em>Cure to anchor strength</span>
+    </div>
+
+    <div class="pset"><h3>Settings used (recommended)</h3><div class="scroll"><table id="psetTab"><tbody></tbody></table></div>
+      <p class="note">Interactive version, where these settings can be changed and the schedule recalculates: @@URL@@</p></div>
+
+    <h3>What decides the schedule: how many bays can be poured in a day</h3>
+    <p>Holding the pour to <span id="tRise"></span> m/h keeps the pressure within what the bracket spacing allows, so one bay takes most of a day shift. Days until the last pour, with the other settings unchanged:</p>
+    <div class="scroll"><table class="stack" id="staffTab"><thead><tr><th>Bays poured at the same time</th><th>Day shift only</th><th>Day shift + 3 h overtime</th><th>Night pour crew</th><th>All crews, both shifts</th></tr></thead><tbody></tbody></table></div>
+
+  </div>
+</section>
+
+<section class="band" id="qty" style="background:var(--panel)">
+  <div class="wrap">
+    <h2>How much formwork</h2>
+    <p>Each row is the number of bays per wall that carry their own forms, on day shift with no overtime. With fewer sets, forms are stripped and moved to the next bay instead of climbing in place, so bays wait for forms.</p>
+    <div class="scroll"><table class="stack" id="setTab"><thead><tr><th>Bay sets per wall</th><th>Days, one bay at a time</th><th>Days, two bays at once</th><th>Brackets</th><th>Panels + closures</th><th>Starter blocks</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<section class="band" id="levers">
+  <div class="wrap">
+    <h2>What saves time</h2>
+    <p>Each bar starts from <span class="screen">the settings above</span><span class="pset">the recommended settings</span> and changes one thing. The shorter the bar, the sooner the last pour. Treat differences of a day or two as no difference.</p>
+    <div class="bars" id="bars"></div>
+  </div>
+</section>
+
+<section class="band" id="order" style="background:var(--panel)">
+  <div class="wrap">
+    <h2>Order list for the plan shown</h2>
+    <p>Form runs stop at every joint, so each bay gets as many full panels as fit, plus closure panels cut to suit.</p>
+    <div class="scroll"><table class="stack" id="qtab"><thead><tr><th>Item</th><th>Qty</th><th>Notes</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<section class="band" id="notes">
+  <div class="wrap">
+    <h2>Notes</h2>
+    <div class="two">@@NOTES@@</div>
+    <p class="note">The schedule model runs in your browser. Changes you make are not saved.</p>
+  </div>
+</section>
+
+@@SCRIPTS@@
+<script>
+{
+  const M = window.PLAN, $ = id => document.getElementById(id);
+  const F = ["setsPerWall","bayOrder","adjGap","stopDays","gang","pickMin","craneHrs","cureDays","pretie","nights","pourCrews","overtime","riseRate","rebarRate","zoneLag","strict","shareStarters"];
+  const NAMES = Object.fromEntries(M.IDS.map(w => [w, M.WALLS[w].name.replace(/ wall$/i, '')])), NB = M.DEFAULTS.setsPerWall, S = window.PICS;
+  const fmt = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toString();
+
+  function setForm(p) {
+    for (const k of F) { const e = $(k); if (e.type === "checkbox") e.checked = !!p[k]; else e.value = p[k]; }
+  }
+  function read() {
+    const p = Object.assign({}, M.DEFAULTS);
+    for (const k of F) { const e = $(k); p[k] = e.type === "checkbox" ? e.checked : (k === "bayOrder" || k === "nights" ? e.value : +e.value); }
+    return p;
+  }
+
+  function gantt(r) {
+    const max = Math.ceil(Math.max(...r.tasks.map(t => t.end)) + 1);
+    const pos = t => `left:${t.start / max * 100}%;width:${Math.max(t.dur / max * 100, 0.25)}%`;
+    const lab = t => t.kind === "pour" ? "" + t.n : "";
+    const blk = t => `<div class="blk k-${t.kind}" style="${pos(t)}" title="${t.id} · day ${fmt(t.start)}–${fmt(t.end)}">${lab(t)}</div>`;
+    const step = max > 60 ? 10 : 5;
+    let ticks = ""; for (let d = 0; d <= max; d += step) ticks += `<i${d / max > 0.97 ? ' class="end"' : ""} style="left:${d / max * 100}%">${d}</i>`;
+    let h = `<div class="axis"><div class="lab note">Day</div><div class="ticks">${ticks}</div></div>`;
+    for (const w of M.IDS) M.WALLS[w].bays.map(x => x.name).forEach((B, b) => {
+      const own = r.tasks.filter(t => t.w === w && t.b === b && t.dur > 0 && t.n <= M.LAST);
+      h += `<div class="lane${b === 0 ? " first" : ""}"><div class="lab">${b === 0 ? NAMES[w] + " " : "<small>" + NAMES[w] + "</small> "}${B}</div><div class="track">${own.map(blk).join("")}</div></div>`;
+    });
+    const cr = r.tasks.filter(t => t.res === "crane");
+    h += `<div class="lane first"><div class="lab">Crane</div><div class="track">${cr.map(t => `<div class="blk k-climb" style="${pos(t)}" title="${t.id}"></div>`).join("")}</div></div>`;
+    $("gantt").innerHTML = h;
+  }
+
+  const ORDER = { alt: "every other bay first", prog: "in order" };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  // Comparisons: listed first so they can be worked out a few at a time without freezing the page.
+  function compare(p) {
+    const staff = [1, 2, 3].map(c => [["none", 0], ["none", 3], ["pour", p.overtime], ["all", p.overtime]].map(([n, o]) => ({ ...p, pourCrews: c, nights: n, overtime: o })));
+    const sets = [...Array(NB).keys()].map(i => NB - i).slice(0, 4).map(k => [1, 2].map(c => ({ ...p, setsPerWall: k, nights: "none", overtime: 0, pourCrews: c })));
+    const runs = [
+      ["These settings", p],
+      ["One bay at a time", { ...p, pourCrews: 1 }],
+      ["Two bays poured at once", { ...p, pourCrews: 2 }],
+      ["3 h overtime on pours", { ...p, overtime: 3 }],
+      ["Night pour crew", { ...p, nights: "pour" }],
+      ["Rise rate 0.8 m/h", { ...p, riseRate: 0.8 }],
+      ["Bays poured in order", { ...p, bayOrder: "prog" }],
+      ["Every other bay first", { ...p, bayOrder: "alt" }],
+      ["One panel per crane pick", { ...p, gang: 1, pickMin: Math.min(p.pickMin, 30) }],
+      ["Two panels per crane pick", { ...p, gang: 2, pickMin: Math.max(p.pickMin, 35) }],
+      ["Stop-ends take 1 day each", { ...p, stopDays: 1 }],
+      ["3-day cure (cold, no heat)", { ...p, cureDays: 3 }],
+      ["1-day cure (heat + maturity sensors)", { ...p, cureDays: 1 }],
+      ["Crane 8 h a day on formwork", { ...p, craneHrs: 8 }],
+      ["Lag rule over the whole wall length", { ...p, zoneLag: false }],
+      ["Strict lag rule", { ...p, strict: true }],
+    ].filter(([, pp], i) => i === 0 || !same(pp, p));
+    return { staff, sets, runs, all: [...staff.flat(), ...sets.flat(), ...runs.map(r => r[1])] };
+  }
+
+  function staffTable(p, c) {
+    $("staffTab").tBodies[0].innerHTML = c.staff.map((row, i) => `<tr><td>${i + 1}</td>${row.map(pp =>
+      `<td class="n"${same(pp, p) ? ' style="color:var(--red)"' : ""}>${fmt(M.plan(pp).finish, 0)}</td>`).join("")}</tr>`).join("");
+  }
+
+  function setTable(p, c) {
+    $("setTab").tBodies[0].innerHTML = c.sets.map(([a, b]) => {
+      const q = M.quantities(a), k = a.setsPerWall;
+      return `<tr${k === p.setsPerWall ? ' class="rec"' : ""}><td>${k}${k === NB ? " (every bay)" : ""}</td><td class="n">${fmt(M.plan(a).finish, 0)}</td><td class="n">${fmt(M.plan(b).finish, 0)}</td><td>${q.tot.brackets}</td><td>${q.tot.std} + ${q.tot.closures}</td><td>${q.starters}</td></tr>`;
+    }).join("");
+  }
+
+  function headline(p, c) {
+    const f = x => fmt(M.plan({ ...p, ...x }).finish, 0);
+    const forms = p.setsPerWall === NB ? "with forms on every bay" : `with forms for ${p.setsPerWall} of ${NB} bays per wall`;
+    $("hHead").textContent = `Pour ${ORDER[p.bayOrder]}, ${forms}: the last pour is in about ${f({})} days`;
+    $("hLede").textContent = `Joints split the walls into ${M.plan(p).pours} separate pours, and a bay can't be poured against its neighbour for ${p.adjGap} days. With these settings and day shift only, it takes about ${f({ nights: "none", overtime: 0, pourCrews: 1 })} days pouring one bay at a time, or ${f({ nights: "none", overtime: 0, pourCrews: 2 })} pouring two at once.`;
+    $("fOne").textContent = f({ nights: "none", overtime: 0, pourCrews: 1 });
+  }
+
+  function bars(p, c) {
+    const base = M.plan(p).finish, runs = c.runs.map(([t, pp], i) => [t, M.plan(pp).finish, i === 0]);
+    const mx = Math.max(...runs.map(r => r[1])) * 1.15;
+    $("bars").innerHTML = runs.map(([t, v, me]) => {
+      const d = Math.round(v) - Math.round(base), tag = me ? "" : (d === 0 ? " · no change" : ` · ${d > 0 ? "+" : "−"}${fmt(Math.abs(d), 0)}`);
+      return `<div class="bar${me ? " rec" : ""}"><div class="t">${t}</div><div class="v"><i style="width:${v / mx * 100}%"></i><b style="left:${v / mx * 100}%">${fmt(v, 0)} d${tag}</b></div></div>`;
+    }).join("");
+  }
+
+  function qtable(p) {
+    const q = M.quantities(p), t = q.tot, cw = t.closureW.map(x => x.toFixed(2)).sort(), n = {}; cw.forEach(x => { n[x] = (n[x] || 0) + 1; });
+    const rows = [
+      [`Standard panels (${M.FORM.panel} m)`, t.std, p.setsPerWall < NB ? `${p.setsPerWall} largest bays of each wall` : ""],
+      ["Closure panels, cut to width", t.closures, Object.entries(n).map(([w, c]) => `${c} at ${w} m`).join(", ")],
+      ["Filler strips", t.fillers, "Timber, not panels"], ["Stop-ends", q.stopEnds, "One per joint, reused each lift"], ["End forms", t.ends, ""],
+      ["Curved forms", t.curved, "Special"], ["Box-outs", t.boxouts, ""],
+      ["Climbing brackets", t.brackets, `${fmt(p.bracketSpacing, 2)} m centres`], ["Climbing units (crane picks per climb)", t.units, `${p.gang} panel${p.gang > 1 ? "s" : ""} each, none across a joint`],
+      ["Starter-block units (first lift)", q.starters, p.shareStarters ? "Reused on the walls that follow" : "Not shared"],
+      ["Climbing cones", q.cones, "2 per bracket + 5% spare (reused)"], ["Anchors, cast in", q.anchors, "Every bracket position, every lift"], ["Starter anchors in the slab", q.starterAnchors, "2 per starter block"],
+    ].filter(r => r[1]);
+    $("qtab").tBodies[0].innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+    return q;
+  }
+
+  function psettings(p) {
+    const ps = [
+      ["Forms", p.setsPerWall === NB ? "Every bay has its own set and climbs in place" : `${p.setsPerWall} sets per wall, moved bay to bay`], ["Bay pour order", ORDER[p.bayOrder]],
+      ["Neighbour bay / stop-ends", `${p.adjGap} d before pouring against a neighbour; ${p.stopDays} d per stop-end`], ["Crane", `${p.pickMin} min per pick, ${p.craneHrs} h a day for formwork`],
+      ["Cure before climbing", `${p.cureDays} days`], ["Rebar", `${p.rebarRate} t per crew-day, ${p.rebarCrews} crews`],
+      ["Pours", `${p.pourCrews} at a time, rising ${p.riseRate} m/h; ${{ none: p.overtime ? `day shift plus up to ${p.overtime} h overtime` : "day shift only", pour: "with a night pour crew", all: "all crews work both shifts" }[p.nights]}`],
+      ["Following walls", (p.strict ? "Wait for the next lift to be poured" : "Wait for the next lift to be formed") + (p.zoneLag ? ", bay by bay" : ", whole length")],
+    ];
+    $("psetTab").tBodies[0].innerHTML = ps.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join("");
+  }
+
+  // one-tap ways of pouring
+  const QUICK = [
+    ["One bay at a time", { pourCrews: 1, overtime: 0, nights: "none" }],
+    ["One bay, 3 h overtime", { pourCrews: 1, overtime: 3, nights: "none" }],
+    ["Two bays at once", { pourCrews: 2, overtime: 0, nights: "none" }],
+    ["Two bays, 3 h overtime", { pourCrews: 2, overtime: 3, nights: "none" }],
+    ["Night pour crew", { pourCrews: 1, overtime: 0, nights: "pour" }],
+  ];
+  $("quick").innerHTML = QUICK.map(([t], i) => `<button type="button" data-q="${i}">${t}</button>`).join("");
+  $("quick").addEventListener("click", e => { const q = QUICK[e.target.dataset.q]; if (q) { setForm({ ...read(), ...q[1] }); render(); } });
+  function result(p, r) {
+    document.querySelectorAll("#quick button").forEach((b, i) => b.setAttribute("aria-pressed", Object.entries(QUICK[i][1]).every(([k, v]) => p[k] === v)));
+    const n = r.late.length, max = n ? Math.max(...r.late) : 0;
+    $("result").innerHTML = `Finished in about <b>${fmt(r.finish, 0)} days</b>. ` + (n ? `${n} of ${r.pours} pours run past the day shift, the latest by ${fmt(max)} hours. ` : "Every pour finishes inside the day shift. ")
+      + (r.doubleDays ? `Two or more pours on ${r.doubleDays} days.` : "Never more than one pour a day.");
+  }
+
+  // day-by-day view
+  let cur = null, timer = 0;
+  const lastDay = r => Math.floor(r.finish + 1e-6);
+  function drawDay() {
+    const d = +$("day").value, c = S.caption(cur, d);
+    $("dayNo").textContent = "Day " + (d + 1);
+    $("dayView").innerHTML = S.view(cur, d);
+    $("now").innerHTML = `<b>Pouring</b> ${c.pour}<br><b>Climbing</b> ${c.climb}<br><b>Done</b> ${c.done} of ${cur.pours} pours`;
+  }
+  function showDay(r) {
+    const first = !cur, at = cur ? +$("day").value / lastDay(cur) : 0.5;
+    cur = r; $("day").max = lastDay(r); $("day").value = Math.round((first ? 0.5 : at) * lastDay(r)); drawDay();
+  }
+  function stop() { clearInterval(timer); timer = 0; $("play").textContent = "Play"; }
+  $("day").addEventListener("input", () => { stop(); drawDay(); });
+  $("play").addEventListener("click", () => {
+    if (timer) return stop();
+    if (+$("day").value >= +$("day").max) $("day").value = 0;
+    $("play").textContent = "Pause"; drawDay();
+    timer = setInterval(() => { if (+$("day").value >= +$("day").max) return stop(); $("day").value = +$("day").value + 1; drawDay(); }, 450);
+  });
+  $("plan").innerHTML = S.plan("@@NORTH@@"); $("climb").innerHTML = S.climb();
+
+  let job = 0;
+  function render() {
+    const p = read(), mine = ++job;
+    $("oSets").textContent = p.setsPerWall; $("oOver").textContent = p.overtime + " h"; $("oGap").textContent = p.adjGap + " d"; $("oStop").textContent = p.stopDays + " d";
+    $("oPick").textContent = p.pickMin + " min"; $("oCrane").textContent = p.craneHrs + " h";
+    $("oCure").textContent = p.cureDays + " d"; $("oPre").textContent = Math.round(p.pretie * 100) + "%";
+    $("oPour").textContent = p.pourCrews; $("oRise").textContent = p.riseRate + " m/h"; $("oReb").textContent = p.rebarRate + " t";
+    $("tRise").textContent = p.riseRate;
+    const r = M.plan(p);
+    gantt(r); psettings(p); result(p, r); showDay(r);
+    const q = qtable(p);
+    $("fFin").textContent = fmt(r.finish, 0);
+    $("fPours").textContent = r.pours;
+    $("fBr").textContent = q.tot.brackets;
+    $("fLong").textContent = fmt(r.longestPour);
+    const c = compare(p), todo = c.all.slice();
+    (function work() {
+      if (mine !== job) return; // settings changed again: drop this one
+      for (const t = performance.now(); todo.length && performance.now() - t < 30;) M.plan(todo.shift());
+      if (todo.length) return void setTimeout(work, 0);
+      headline(p, c); staffTable(p, c); setTable(p, c); bars(p, c);
+    })();
+  }
+
+  $("setsPerWall").max = NB; $("adjGap").max = Math.max(7, M.DEFAULTS.adjGap);
+  setForm(M.DEFAULTS);
+  $("ctl").addEventListener("input", render);
+  $("ctl").addEventListener("change", render);
+  $("bRec").addEventListener("click", () => { setForm(M.DEFAULTS); render(); });
+  render();
+}
+</script>
+</body>
+</html>
