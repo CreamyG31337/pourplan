@@ -1,0 +1,47 @@
+# Made-up example: a floor slab poured as a checkerboard. Metres, tonnes, m3.
+# Each strip is one [[walls]] entry. `touches` makes strips neighbours, so the waiting time applies across them too.
+title = "Example: floor slab"
+subtitle = "Made-up job · three strips of four bays, checkerboard"
+kind = "slab"
+
+[sources]
+all = "Invented numbers, for testing."
+
+[[lifts]]
+no = 1
+height = 0.25
+
+[defaults]
+adjGap = 3
+
+[[walls]]
+id = "A"
+name = "Strip A"
+joints = [0, 10, 20, 30, 40]
+volume_m3 = [80]
+rebar_t = [6.4]
+face_a = [[0, 24], [40, 24]]
+face_b = [[0, 16], [40, 16]]
+bay = [{ name = "1", runs = [10, 8] }, { name = "2", runs = [10] }, { name = "3", runs = [10] }, { name = "4", runs = [10, 8] }]
+
+[[walls]]
+id = "B"
+name = "Strip B"
+touches = ["A"]
+joints = [0, 10, 20, 30, 40]
+volume_m3 = [80]
+rebar_t = [6.4]
+face_a = [[0, 16], [40, 16]]
+face_b = [[0, 8], [40, 8]]
+bay = [{ name = "1", runs = [8] }, { name = "2" }, { name = "3" }, { name = "4", runs = [8] }]
+
+[[walls]]
+id = "C"
+name = "Strip C"
+touches = ["B"]
+joints = [0, 10, 20, 30, 40]
+volume_m3 = [80]
+rebar_t = [6.4]
+face_a = [[0, 8], [40, 8]]
+face_b = [[0, 0], [40, 0]]
+bay = [{ name = "1", runs = [10, 8] }, { name = "2", runs = [10] }, { name = "3", runs = [10] }, { name = "4", runs = [10, 8] }]

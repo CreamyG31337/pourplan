@@ -22,7 +22,10 @@
     const faces = Object.fromEntries(IDS.map(w => [w, [pair(WALLS[w].face_a), pair(WALLS[w].face_b)]]));
     const mid = w => { const ys = faces[w].flat().map(p => p[1]); return (Math.min(...ys) + Math.max(...ys)) / 2; };
     const farFirst = IDS.slice().sort((a, b) => mid(b) - mid(a));
-    const spread = Object.fromEntries(farFirst.map((w, i) => [w, ((farFirst.length - 1) / 2 - i) * (V.spread ?? 6.5)]));
+    // walls are pulled apart in 3D so the ones behind show; strips that touch stay together
+    const groups = []; for (const w of farFirst) { const g = groups.find(g => g.some(o => M.touching(w).includes(o))); if (g) g.push(w); else groups.push([w]); }
+    const spread = {}; groups.forEach((g, i) => g.forEach(w => { spread[w] = ((groups.length - 1) / 2 - i) * (V.spread ?? 6.5); }));
+    const joined = w => M.touching(w).length > 0, label = (w, b) => (joined(w) ? w : "") + WALLS[w].bays[b].name;
     const footprint = (w, b, apart) => { const J = WALLS[w].joints, dy = apart ? spread[w] : 0;
       return [...clip(faces[w][0], J[b], J[b + 1]), ...clip(faces[w][1], J[b], J[b + 1]).reverse()].map(([x, y]) => [x, y + dy]); };
     const nameOf = w => WALLS[w].name[0].toLowerCase() + WALLS[w].name.slice(1);
@@ -33,9 +36,11 @@
       let h = "";
       for (const w of farFirst) WALLS[w].bays.forEach((bay, b) => {
         const fp = footprint(w, b), A = fp.reduce((s, [x, y], i) => { const [u, v] = fp[(i + 1) % fp.length], c = x * v - u * y; return [s[0] + c, s[1] + (x + u) * c, s[2] + (y + v) * c]; }, [0, 0, 0]);
-        h += poly(fp.map(([x, y]) => [X(x), Y(y)]), b % 2 ? "second" : "first") + text(X(A[1] / A[0] / 3), Y(A[2] / A[0] / 3) + 6, bay.name, "middle", b % 2 ? "bay on2" : "bay on1");
+        h += poly(fp.map(([x, y]) => [X(x), Y(y)]), M.phase(w, b) ? "second" : "first") ;
+        const ys = fp.map(p => p[1]), thin = (Math.max(...ys) - Math.min(...ys)) * S < 22; // letters go below a wall too thin to hold them
+        h += text(X(A[1] / A[0] / 3), thin ? Y(Math.min(...ys)) + 20 : Y(A[2] / A[0] / 3) + 6, label(w, b), "middle", thin ? "bay" : M.phase(w, b) ? "bay on2" : "bay on1");
       });
-      farFirst.forEach((w, i) => { // names sit above each wall, except the nearest one, which has its name below
+      farFirst.forEach((w, i) => { if (joined(w)) return; // names sit above each wall, except the nearest one, which has its name below
         const x = Math.min(...faces[w].flat().map(p => p[0])) + ((V.label_shift || {})[w] || 0), below = i > 0 && i === farFirst.length - 1;
         const ys = faces[w].flatMap(p => p.filter(q => q[0] < x + 0.2 * (hi(0) - lo(0))).map(q => q[1]));
         h += text(X(x) + 8, below ? Y(Math.min(...ys)) + 20 : Y(Math.max(...ys)) - 8, WALLS[w].name, "start"); });
@@ -50,9 +55,10 @@
     // ---- 3D: walls drawn further apart than they are, so the ones behind can be seen ----
     const TH = -20 * Math.PI / 180, PH = 33 * Math.PI / 180, cT = Math.cos(TH), sT = Math.sin(TH), sP = Math.sin(PH), cP = Math.cos(PH);
     const K = 780 / (hi(0) - lo(0)), depth = (x, y) => x * sT + y * cT, raw = (x, y, z) => [(x * cT - y * sT) * K, -(depth(x, y) * sP + z * cP) * K];
-    const Z = [0]; for (const l of LIFTS) Z.push(Z[Z.length - 1] + l.h);
+    const high = LIFTS.reduce((a, l) => a + l.h, 0), zs = Math.max(1, 0.05 * (hi(0) - lo(0)) / high); // thin slabs are drawn thicker, or they vanish
+    const Z = [0]; for (const l of LIFTS) Z.push(Z[Z.length - 1] + l.h * zs);
     const TOP = Z[Z.length - 1], ends = IDS.flatMap(w => WALLS[w].bays.flatMap((_, b) => footprint(w, b, true).flatMap(([x, y]) => [raw(x, y, 0), raw(x, y, TOP)])));
-    const bx = [Math.min(...ends.map(p => p[0])) - 14, Math.min(...ends.map(p => p[1])) - 26, Math.max(...ends.map(p => p[0])) + 14, Math.max(...ends.map(p => p[1])) + 40];
+    const bx = [Math.min(...ends.map(p => p[0])) - 14, Math.min(...ends.map(p => p[1])) - 42, Math.max(...ends.map(p => p[0])) + 14, Math.max(...ends.map(p => p[1])) + 40];
     const P3 = (x, y, z) => { const p = raw(x, y, z); return [p[0] - bx[0], p[1] - bx[1]]; };
     const cells = [];
     for (const w of farFirst) WALLS[w].bays.forEach((_, b) => LIFTS.forEach((l, li) => {
@@ -68,26 +74,26 @@
 
     const index = r => r.idx || (r.idx = Object.fromEntries(r.tasks.map(t => [t.id, t])));
     function stateOf(r, w, b, n, d) { // what is happening to one block during day d (0 = first day)
-      const t = s => index(r)[`${w}-${n}${WALLS[w].bays[b].name}-${s}`], day = Math.floor(t("P").start + 1e-6);
+      const slab = M.KIND === "slab", t = s => index(r)[`${w}-${n}${WALLS[w].bays[b].name}-${s}`], day = Math.floor(t("P").start + 1e-6);
       if (d >= day) return d > day ? 4 : 3;
-      if (t(n === FIRST ? "S" : "K").start < d + 1) return 2;
-      const bar = t(n === FIRST ? "R" : "R1");
-      return bar.start < d + 1 && bar.end > bar.start ? 1 : 0;
+      const set = t(n === FIRST ? "S" : "K").start < d + 1, bar = t(n === FIRST || slab ? "R" : "R1"), tied = bar.start < d + 1 && bar.end > bar.start;
+      return slab ? (tied ? 1 : set ? 2 : 0) : set ? 2 : tied ? 1 : 0; // slabs get edge forms before steel, walls the other way round
     }
     function view(r, d) {
       let h = "";
       for (const c of cells) { const s = stateOf(r, c.w, c.b, c.n, d);
-        h += `<g class="c${s}"><title>${nameOf(c.w)}, bay ${WALLS[c.w].bays[c.b].name}, Lift ${c.n}: ${STATES[s].toLowerCase()}</title>${s ? c.svg : c.ghost}</g>`; }
+        h += `<g class="c${s}"><title>${nameOf(c.w)}, bay ${WALLS[c.w].bays[c.b].name}, ${M.WORDS.lift} ${c.n}: ${STATES[s].toLowerCase()}</title>${s ? c.svg : c.ghost}</g>`; }
       const near = farFirst[farFirst.length - 1];
-      WALLS[near].bays.forEach((bay, b) => { const fp = footprint(near, b, true), p = P3((WALLS[near].joints[b] + WALLS[near].joints[b + 1]) / 2, Math.min(...fp.map(q => q[1])), 0); h += text(p[0] - 4, p[1] + 28, bay.name, "middle", "bay"); });
-      for (const w of farFirst) { const p = P3(lo(0), mid(w) + spread[w], TOP); h += text(p[0] - 4, p[1] - 21, WALLS[w].name, "start"); }
+      if (!joined(near)) WALLS[near].bays.forEach((bay, b) => { const fp = footprint(near, b, true), p = P3((WALLS[near].joints[b] + WALLS[near].joints[b + 1]) / 2, Math.min(...fp.map(q => q[1])), 0); h += text(p[0] - 4, p[1] + 28, bay.name, "middle", "bay"); });
+      for (const c of cells) if (joined(c.w) && c.n === M.LAST) { const fp = footprint(c.w, c.b, true), J = WALLS[c.w].joints, ys = fp.map(q => q[1]), p = P3((J[c.b] + J[c.b + 1]) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, TOP); h += text(p[0], p[1] + 6, label(c.w, c.b), "middle", "bay tag"); }
+      for (const w of farFirst) if (!joined(w)) { const p = P3(lo(0), mid(w) + spread[w], TOP); h += text(p[0] - 4, p[1] - 21, WALLS[w].name, "start"); }
       return `<svg viewBox="0 0 ${f1(bx[2] - bx[0])} ${f1(bx[3] - bx[1])}" role="img" aria-label="The walls on day ${d + 1}, coloured by what is happening in each bay and lift">${h}</svg>`;
     }
     function caption(r, d) {
-      const list = a => a.length ? a.map(t => `${nameOf(t.w)} ${WALLS[t.w].bays[t.b].name}, ${t.n > M.LAST && !M.job.continues_above ? `clear of Lift ${M.LAST}` : `Lift ${t.n}`}`).join("; ") : "nothing";
+      const list = a => a.length ? a.map(t => `${nameOf(t.w)} ${WALLS[t.w].bays[t.b].name}, ${t.n > M.LAST && !M.job.continues_above ? `clear of ${M.WORDS.lift} ${M.LAST}` : LIFTS.length > 1 ? `${M.WORDS.lift} ${t.n}` : ""}`.replace(/, $/, "")).join("; ") : "nothing";
       const pours = r.tasks.filter(t => t.kind === "pour"), day = t => Math.floor(t.start + 1e-6);
       return { done: pours.filter(t => day(t) <= d).length, pour: list(pours.filter(t => day(t) === d)),
-        climb: list(r.tasks.filter(t => t.kind === "climb" && t.start < d + 1 - 1e-6 && t.end > d + 1e-6)) };
+        climb: list(r.tasks.filter(t => (t.kind === "climb" || t.set) && t.start < d + 1 - 1e-6 && t.end > d + 1e-6)) };
     }
 
     // ---- how one bay climbs: four small sections through a wall ----
@@ -103,7 +109,7 @@
         + one(0, conc(1, "wet") + cone(1) + form(1, 0)) + one(1, conc(1) + cone(1) + bars(2) + form(1, 0))
         + one(2, conc(1) + cone(1) + bars(2) + form(2, 13) + up) + one(3, conc(1) + conc(2, "wet") + cone(1) + cone(2) + form(2, 0)) + `</svg>`;
     }
-    return { plan, view, caption, climb, STATES, footprint, area, stateOf };
+    return { plan, view, caption, climb, stretched: zs > 1, STATES, footprint, area, stateOf };
   }
 
   const api = { create };

@@ -1,0 +1,40 @@
+# Made-up example: a retaining wall on a footing, ordinary tied forms. Metres, tonnes, m3.
+title = "Example: retaining wall"
+subtitle = "Made-up job · one stepped wall, tied forms moved along by crane"
+kind = "wall"
+
+[sources]
+all = "Invented numbers, for testing."
+
+[form]
+panel = 2.4
+max_height = 4.8
+
+[[lifts]]
+no = 1
+height = 3.6
+[[lifts]]
+no = 2
+height = 2.4
+
+[defaults]
+adjGap = 2
+cureDays = 1
+setsPerWall = 2
+riseRate = 1.2
+
+[[walls]]
+id = "R"
+name = "Retaining wall"
+joints = [0, 8, 16, 24, 32, 40]
+volume_m3 = [57.6, 38.4]
+rebar_t = [6.0, 3.5]
+face_a = [[0, 0.4], [40, 0.4]]
+face_b = [[0, 0], [40, 0]]
+bay = [
+  { name = "1", runs = [8, 8], ends = [0.4] },
+  { name = "2", runs = [8, 8] },
+  { name = "3", runs = [8, 8] },
+  { name = "4", runs = [8, 8] },
+  { name = "5", runs = [8, 8], ends = [0.4] },
+]

@@ -68,6 +68,11 @@ def render(job: Job, url: str = "") -> str:
         put(r"@@SUBTITLE@@", html.escape(d.get("subtitle", "")))
         put(r"@@URL@@", html.escape(url))
         put(r"@@NORTH@@", north_arrow(d["view"]["north_deg"]) if "north_deg" in d.get("view", {}) else "")
+    if not own:
+        slab = d.get("kind") == "slab"
+        words = {"wall": "strip", "walls": "strips", "lift": "Layer"} if slab else {"wall": "wall", "walls": "walls", "lift": "Lift"}
+        for k, v in {**words, **d.get("words", {})}.items():
+            s = s.replace(f"@@{k}@@", html.escape(v))
     # Nothing may load from the internet. Stop rather than strip it: a dropped web font changes the page without a word.
     outside = re.findall(r'<(?:link|script|img|iframe)\b[^>]*?(?:href|src)\s*=\s*["\']?((?:https?:)?//[^"\'\s>]+)', s, re.I)
     if outside:

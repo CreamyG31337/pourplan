@@ -93,7 +93,7 @@ figure{margin:22px 0 0}figcaption{font-size:15px;max-width:70ch;margin-top:8px}
 figure svg{display:block;width:100%;height:auto}
 .lbl{font-size:14px;fill:currentColor}.lbl.mute{fill:var(--mute)}.bay{font-size:19px;font-weight:700;fill:currentColor}
 .first{fill:var(--steel);stroke:var(--bg);stroke-width:1.5}.second{fill:var(--yel);stroke:var(--bg);stroke-width:1.5}
-.bay.on1,.bay.on2{stroke:none}.bay.on1{fill:light-dark(#fff,#0e0e0e)}.bay.on2{fill:#111}
+.bay.tag{font-size:16px;paint-order:stroke;stroke:var(--bg);stroke-width:3px}.bay.on1,.bay.on2{stroke:none}.bay.on1{fill:light-dark(#fff,#0e0e0e)}.bay.on2{fill:#111}
 .later{fill:none;stroke:var(--mute);stroke-dasharray:4 4}.dim{fill:none;stroke:var(--mute)}.flow{fill:none;stroke:var(--steel);stroke-width:2.5}
 .day polygon{stroke:var(--bg);stroke-width:.8;stroke-linejoin:round}
 .day .t{fill:var(--c)}.day .s{fill:color-mix(in srgb,var(--c) 84%,#000)}.day .e{fill:color-mix(in srgb,var(--c) 66%,#000)}
@@ -151,30 +151,30 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
       <div class="fig"><b id="fFin">–</b><span>days to the last pour, these settings</span></div>
       <div class="fig"><b id="fOne" class="acc">–</b><span>days pouring one bay at a time on day shift</span></div>
       <div class="fig"><b id="fPours">45</b><span>separate pours</span></div>
-      <div class="fig"><b id="fBr">–</b><span>climbing brackets</span></div>
+      <div class="fig"><b id="fBr">–</b><span id="fBrT"></span></div>
       <div class="fig"><b id="fLong">–</b><span>hours for the longest pour, with setup</span></div>
     </div>
   </div>
 </header>
 
 <nav class="scroll" aria-label="Sections">
-  <a href="#shape">What we're building</a><a href="#schedule">Schedule</a><a href="#qty">How much formwork</a><a href="#levers">What saves time</a><a href="#order">Order list</a><a href="#notes">Notes</a>
+  <a href="#shape">What we're building</a><a href="#schedule">Schedule</a><a href="#qty" data-kind="climbing wall">How much formwork</a><a href="#levers">What saves time</a><a href="#order">Order list</a><a href="#notes">Notes</a>
 </nav>
 
 <section class="band" id="shape">
   <div class="wrap">
     <h2>What we're building</h2>
     <figure id="planFig"><div id="plan"></div>
-      <figcaption>Looking down on the walls. Joints split each wall into bays. The two colours show which bays are poured first and which fill the gaps when bays are poured alternately.</figcaption></figure>
-    <figure id="climbFig"><div id="climb"></div>
+      <figcaption>Looking down. Joints split each @@wall@@ into bays. The two colours show which bays are poured first and which fill the gaps when bays are poured alternately.</figcaption></figure>
+    <figure id="climbFig" data-kind="climbing"><div id="climb"></div>
       <div class="four"><span><b>1. Pour</b>Forms hold the wet concrete. Anchors are cast in near the top.</span><span><b>2. Cure</b>Wait for strength. Tie some of the next lift's rebar meanwhile.</span><span><b>3. Climb</b>The crane lifts the forms up and hangs them on those anchors.</span><span><b>4. Pour again</b>Close the forms and pour the next lift on top.</span></div></figure>
     <dl class="words">
-      <div><dt>Lift</dt><dd>One layer of wall.</dd></div>
-      <div><dt>Bay</dt><dd>One length of wall between joints. One bay of one lift is one pour.</dd></div>
-      <div><dt>Set of forms</dt><dd>The formwork for one bay, both faces. With a set for every bay, forms climb in place.</dd></div>
-      <div><dt>Rise rate</dt><dd>How fast the concrete climbs inside the forms. Too fast and the pressure overloads them.</dd></div>
+      <div data-kind="climbing wall"><dt>@@lift@@</dt><dd>One layer of @@wall@@.</dd></div>
+      <div><dt>Bay</dt><dd>One length of @@wall@@ between joints. Each bay is poured in one go.</dd></div>
+      <div data-kind="climbing wall"><dt>Set of forms</dt><dd>The formwork for one bay, both faces.</dd></div>
+      <div data-kind="climbing wall"><dt>Rise rate</dt><dd>How fast the concrete rises inside the forms. Too fast and the pressure overloads them.</dd></div>
       <div><dt>Stop-end</dt><dd>The temporary bulkhead closing the end of a bay when the one beside it isn't poured yet.</dd></div>
-      <div><dt>One lift behind</dt><dd>Some walls wait until the walls beside them are a lift higher, so the crane has room.</dd></div>
+      <div data-kind="follows"><dt>One lift behind</dt><dd>Some walls wait until the walls beside them are a lift higher, so the crane has room.</dd></div>
     </dl>
   </div>
 </section>
@@ -182,7 +182,7 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
 <section class="band" id="schedule">
   <div class="wrap">
     <h2>Schedule<span class="screen">: try it</span></h2>
-    <p class="screen">Pick a way of pouring, press play, and watch the walls go up. Everything below recalculates.</p>
+    <p class="screen">Pick a way of pouring, press play, and watch it get built. Everything below recalculates.</p>
     <div class="quick" id="quick"></div>
     <p class="result" id="result" aria-live="polite"></p>
     <div class="ctl" id="ctl">
@@ -195,10 +195,10 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
       <label>Night shift
         <select id="nights"><option value="none">None</option><option value="pour">A night pour crew</option><option value="all">All crews, both shifts</option></select>
         <small>With a night crew, pours can start or finish at any hour</small></label>
-      <label for="setsPerWall">Sets of forms per wall <output id="oSets"></output>
+      <label for="setsPerWall" data-kind="climbing wall">Sets of forms per @@wall@@ <output id="oSets"></output>
         <input type="range" id="setsPerWall" min="1" max="5" step="1">
         <small>With fewer than one per bay, a set is stripped and moved to the next bay</small></label>
-      <label for="riseRate">Rise rate <output id="oRise"></output>
+      <label for="riseRate" data-kind="climbing wall">Rise rate <output id="oRise"></output>
         <input type="range" id="riseRate" min="0.3" max="1.5" step="0.05">
         <small>Limited by pressure on the forms; the supplier confirms</small></label>
       <label>Bay pour order
@@ -206,24 +206,24 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
       <details class="more"><summary>More settings</summary><div>
       <label for="adjGap">Days before pouring against a neighbour <output id="oGap"></output>
         <input type="range" id="adjGap" min="0.5" max="7" step="0.5"></label>
-      <label for="cureDays">Cure before climbing <output id="oCure"></output>
+      <label for="cureDays">Cure before the forms move <output id="oCure"></output>
         <input type="range" id="cureDays" min="1" max="4" step="0.5">
         <small>Until the anchors can carry the forms, as set by the designer</small></label>
       <label for="stopDays">Time to build a stop-end <output id="oStop"></output>
         <input type="range" id="stopDays" min="0.25" max="1.5" step="0.25"></label>
-      <label>Width lifted by the crane
+      <label data-kind="climbing wall">Width lifted by the crane
         <select id="gang"><option value="1">1 panel</option><option value="2">2 panels</option></select></label>
-      <label for="pickMin">Crane time per pick <output id="oPick"></output>
+      <label for="pickMin" data-kind="climbing wall">Crane time per pick <output id="oPick"></output>
         <input type="range" id="pickMin" min="20" max="60" step="5"></label>
-      <label for="craneHrs">Crane hours a day for formwork <output id="oCrane"></output>
+      <label for="craneHrs" data-kind="climbing wall">Crane hours a day for formwork <output id="oCrane"></output>
         <input type="range" id="craneHrs" min="3" max="10" step="0.5"></label>
-      <label for="pretie">Next lift's rebar tied during cure <output id="oPre"></output>
+      <label for="pretie" data-kind="climbing wall">Next lift's rebar tied during cure <output id="oPre"></output>
         <input type="range" id="pretie" min="0" max="0.8" step="0.1"></label>
       <label for="rebarRate">Rebar tied per crew per day <output id="oReb"></output>
         <input type="range" id="rebarRate" min="3" max="8" step="0.5"></label>
-      <label class="chk"><input type="checkbox" id="zoneLag"><span>Following walls wait bay by bay<small>Off: they wait for the whole length</small></span></label>
-      <label class="chk"><input type="checkbox" id="strict"><span>Stricter wait<small>Following walls wait until the walls they follow have <i>poured</i> the next lift</small></span></label>
-      <label class="chk"><input type="checkbox" id="shareStarters"><span>Share starter blocks<small>The first walls' starter blocks are reused on the walls that follow</small></span></label>
+      <label class="chk" data-kind="follows"><input type="checkbox" id="zoneLag"><span>Following walls wait bay by bay<small>Off: they wait for the whole length</small></span></label>
+      <label class="chk" data-kind="follows"><input type="checkbox" id="strict"><span>Stricter wait<small>Following walls wait until the walls they follow have <i>poured</i> the next lift</small></span></label>
+      <label class="chk" data-kind="starters"><input type="checkbox" id="shareStarters"><span>Share starter blocks<small>The first walls' starter blocks are reused on the walls that follow</small></span></label>
       </div></details>
       <div class="btns"><button type="button" id="bRec">Reset</button></div>
     </div>
@@ -232,30 +232,30 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
       <div class="key"><span><em class="k0"></em>Not started</span><span><em class="c1"></em>Rebar</span><span><em class="c2"></em>Forms on</span><span><em class="c3"></em>Pouring</span><span><em class="c4"></em>Poured</span></div>
       <p class="now" id="now"></p>
       <div id="dayView"></div>
-      <figcaption>The walls are drawn further apart than they are, so you can see them all.</figcaption></figure>
+      <figcaption id="viewNote"></figcaption></figure>
 
     <h3>The same schedule as a chart</h3>
     <p>Calendar days from the first rebar, working 7 days a week, one row per bay. The thin blue line under each row is that bay's rebar. A bay is poured against a neighbour only after the waiting time.</p>
     <div class="scroll"><div class="gantt" id="gantt" style="min-width:680px"></div></div>
     <div class="key">
-      <span><em class="k-rebar"></em>Rebar</span><span><em class="k-climb"></em>Crane: set or climb forms</span><span><em class="k-form"></em>Close, align, stop-ends, cones, survey · suspended platforms</span><span><em class="k-pour"></em>Pour (lift no.)</span><span><em class="k-cure"></em>Cure to anchor strength</span>
+      <span><em class="k-rebar"></em>Rebar</span><span data-kind="climbing wall"><em class="k-climb"></em>Crane: set or move forms</span><span><em class="k-form"></em>Form work: close, align, stop-ends</span><span><em class="k-pour"></em>Pour</span><span><em class="k-cure"></em>Cure</span>
     </div>
 
     <div class="pset"><h3>Settings used (recommended)</h3><div class="scroll"><table id="psetTab"><tbody></tbody></table></div>
       <p class="note">Interactive version, where these settings can be changed and the schedule recalculates: @@URL@@</p></div>
 
     <h3>What decides the schedule: how many bays can be poured in a day</h3>
-    <p>Holding the pour to <span id="tRise"></span> m/h keeps the pressure within what the bracket spacing allows, so one bay takes most of a day shift. Days until the last pour, with the other settings unchanged:</p>
+    <p><span data-kind="climbing wall">Pours are held to <span id="tRise"></span> m/h so the pressure stays within what the forms allow. </span>Days until the last pour, with the other settings unchanged:</p>
     <div class="scroll"><table class="stack" id="staffTab"><thead><tr><th>Bays poured at the same time</th><th>Day shift only</th><th>Day shift + 3 h overtime</th><th>Night pour crew</th><th>All crews, both shifts</th></tr></thead><tbody></tbody></table></div>
 
   </div>
 </section>
 
-<section class="band" id="qty" style="background:var(--panel)">
+<section class="band" id="qty" data-kind="climbing wall" style="background:var(--panel)">
   <div class="wrap">
     <h2>How much formwork</h2>
-    <p>Each row is the number of bays per wall that carry their own forms, on day shift with no overtime. With fewer sets, forms are stripped and moved to the next bay instead of climbing in place, so bays wait for forms.</p>
-    <div class="scroll"><table class="stack" id="setTab"><thead><tr><th>Bay sets per wall</th><th>Days, one bay at a time</th><th>Days, two bays at once</th><th>Brackets</th><th>Panels + closures</th><th>Starter blocks</th></tr></thead><tbody></tbody></table></div>
+    <p>Each row is the number of bays per wall that carry their own forms, on day shift with no overtime. With fewer sets, forms are stripped and moved to the next bay instead of staying put, so bays wait for forms.</p>
+    <div class="scroll"><table class="stack" id="setTab"><thead><tr><th>Bay sets per wall</th><th>Days, one bay at a time</th><th>Days, two bays at once</th><th>Panels + closures</th><th>Forms (m² of face)</th></tr></thead><tbody></tbody></table></div>
   </div>
 </section>
 
@@ -270,7 +270,7 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
 <section class="band" id="order" style="background:var(--panel)">
   <div class="wrap">
     <h2>Order list for the plan shown</h2>
-    <p>Form runs stop at every joint, so each bay gets as many full panels as fit, plus closure panels cut to suit.</p>
+    <p data-kind="climbing wall">Form runs stop at every joint, so each bay gets as many full panels as fit, plus closure panels cut to suit.</p>
     <div class="scroll"><table class="stack" id="qtab"><thead><tr><th>Item</th><th>Qty</th><th>Notes</th></tr></thead><tbody></tbody></table></div>
   </div>
 </section>
@@ -288,15 +288,20 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
 {
   const M = window.PLAN, $ = id => document.getElementById(id);
   const F = ["setsPerWall","bayOrder","adjGap","stopDays","gang","pickMin","craneHrs","cureDays","pretie","nights","pourCrews","overtime","riseRate","rebarRate","zoneLag","strict","shareStarters"];
-  const NAMES = Object.fromEntries(M.IDS.map(w => [w, M.WALLS[w].name.replace(/ wall$/i, '')])), NB = M.DEFAULTS.setsPerWall, S = window.PICS;
+  const NAMES = Object.fromEntries(M.IDS.map(w => [w, M.WALLS[w].name.replace(/ wall$/i, '')])), NB = Math.max(...M.IDS.map(w => M.WALLS[w].bays.length)), S = window.PICS;
+  const SLAB = M.KIND === "slab", CLIMBING = M.KIND === "climbing", HAS = { [M.KIND]: true, follows: M.IDS.some(w => M.WALLS[w].follows.length) };
+  HAS.starters = CLIMBING && HAS.follows;
+  document.querySelectorAll("[data-kind]").forEach(e => { if (!e.dataset.kind.split(" ").some(k => HAS[k])) e.remove(); });
+  const notes = [M.IDS.length > 1 && !M.IDS.some(w => M.touching(w).length) && "The @@walls@@ are drawn further apart than they are, so you can see them all.", S.stretched && "Heights are exaggerated."].filter(Boolean);
+  $("viewNote").textContent = notes.join(" ");
   const fmt = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toString();
 
   function setForm(p) {
-    for (const k of F) { const e = $(k); if (e.type === "checkbox") e.checked = !!p[k]; else e.value = p[k]; }
+    for (const k of F) { const e = $(k); if (!e) continue; if (e.type === "checkbox") e.checked = !!p[k]; else e.value = p[k]; }
   }
   function read() {
     const p = Object.assign({}, M.DEFAULTS);
-    for (const k of F) { const e = $(k); p[k] = e.type === "checkbox" ? e.checked : (k === "bayOrder" || k === "nights" ? e.value : +e.value); }
+    for (const k of F) { const e = $(k); if (e) p[k] = e.type === "checkbox" ? e.checked : (k === "bayOrder" || k === "nights" ? e.value : +e.value); }
     return p;
   }
 
@@ -313,7 +318,7 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
       h += `<div class="lane${b === 0 ? " first" : ""}"><div class="lab">${b === 0 ? NAMES[w] + " " : "<small>" + NAMES[w] + "</small> "}${B}</div><div class="track">${own.map(blk).join("")}</div></div>`;
     });
     const cr = r.tasks.filter(t => t.res === "crane");
-    h += `<div class="lane first"><div class="lab">Crane</div><div class="track">${cr.map(t => `<div class="blk k-climb" style="${pos(t)}" title="${t.id}"></div>`).join("")}</div></div>`;
+    if (cr.length) h += `<div class="lane first"><div class="lab">Crane</div><div class="track">${cr.map(t => `<div class="blk k-climb" style="${pos(t)}" title="${t.id}"></div>`).join("")}</div></div>`;
     $("gantt").innerHTML = h;
   }
 
@@ -339,9 +344,9 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
       ["3-day cure (cold, no heat)", { ...p, cureDays: 3 }],
       ["1-day cure (heat + maturity sensors)", { ...p, cureDays: 1 }],
       ["Crane 8 h a day on formwork", { ...p, craneHrs: 8 }],
-      ["Lag rule over the whole wall length", { ...p, zoneLag: false }],
+      ["Lag rule over the whole length", { ...p, zoneLag: false }],
       ["Strict lag rule", { ...p, strict: true }],
-    ].filter(([, pp], i) => i === 0 || !same(pp, p));
+    ].filter(([t, pp], i) => i === 0 || (!same(pp, p) && !(SLAB && /Rise|crane|Crane/.test(t)) && !(/Lag|lag/.test(t) && !HAS.follows)));
     return { staff, sets, runs, all: [...staff.flat(), ...sets.flat(), ...runs.map(r => r[1])] };
   }
 
@@ -353,15 +358,15 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
   function setTable(p, c) {
     $("setTab").tBodies[0].innerHTML = c.sets.map(([a, b]) => {
       const q = M.quantities(a), k = a.setsPerWall;
-      return `<tr${k === p.setsPerWall ? ' class="rec"' : ""}><td>${k}${k === NB ? " (every bay)" : ""}</td><td class="n">${fmt(M.plan(a).finish, 0)}</td><td class="n">${fmt(M.plan(b).finish, 0)}</td><td>${q.tot.brackets}</td><td>${q.tot.std} + ${q.tot.closures}</td><td>${q.starters}</td></tr>`;
+      return `<tr${k === p.setsPerWall ? ' class="rec"' : ""}><td>${k}${k === NB ? " (every bay)" : ""}</td><td class="n">${fmt(M.plan(a).finish, 0)}</td><td class="n">${fmt(M.plan(b).finish, 0)}</td><td>${q.tot.std} + ${q.tot.closures}</td><td>${fmt(q.area, 0)}</td></tr>`;
     }).join("");
   }
 
   function headline(p, c) {
     const f = x => fmt(M.plan({ ...p, ...x }).finish, 0);
-    const forms = p.setsPerWall === NB ? "with forms on every bay" : `with forms for ${p.setsPerWall} of ${NB} bays per wall`;
-    $("hHead").textContent = `Pour ${ORDER[p.bayOrder]}, ${forms}: the last pour is in about ${f({})} days`;
-    $("hLede").textContent = `Joints split the walls into ${M.plan(p).pours} separate pours, and a bay can't be poured against its neighbour for ${p.adjGap} days. With these settings and day shift only, it takes about ${f({ nights: "none", overtime: 0, pourCrews: 1 })} days pouring one bay at a time, or ${f({ nights: "none", overtime: 0, pourCrews: 2 })} pouring two at once.`;
+    const forms = SLAB ? "" : p.setsPerWall === NB ? ", with forms on every bay" : `, with forms for ${p.setsPerWall} of ${NB} bays per @@wall@@`;
+    $("hHead").textContent = `Pour ${ORDER[p.bayOrder]}${forms}: the last pour is in about ${f({})} days`;
+    $("hLede").textContent = `Joints split the work into ${M.plan(p).pours} separate pours, and a bay can't be poured against its neighbour for ${p.adjGap} days. With these settings and day shift only, it takes about ${f({ nights: "none", overtime: 0, pourCrews: 1 })} days pouring one bay at a time, or ${f({ nights: "none", overtime: 0, pourCrews: 2 })} pouring two at once.`;
     $("fOne").textContent = f({ nights: "none", overtime: 0, pourCrews: 1 });
   }
 
@@ -377,26 +382,27 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
   function qtable(p) {
     const q = M.quantities(p), t = q.tot, cw = t.closureW.map(x => x.toFixed(2)).sort(), n = {}; cw.forEach(x => { n[x] = (n[x] || 0) + 1; });
     const rows = [
-      [`Standard panels (${M.FORM.panel} m)`, t.std, p.setsPerWall < NB ? `${p.setsPerWall} largest bays of each wall` : ""],
+      [`Standard panels (${M.FORM.panel} m)`, t.std, p.setsPerWall < NB ? `${p.setsPerWall} largest bays of each @@wall@@` : ""],
       ["Closure panels, cut to width", t.closures, Object.entries(n).map(([w, c]) => `${c} at ${w} m`).join(", ")],
-      ["Filler strips", t.fillers, "Timber, not panels"], ["Stop-ends", q.stopEnds, "One per joint, reused each lift"], ["End forms", t.ends, ""],
+      ["Filler strips", t.fillers, "Timber, not panels"], ["Stop-ends", q.stopEnds, SLAB ? "One per joint" : "One per joint, reused each lift"], ["Edge forms (m)", SLAB ? Math.round(t.edge) : 0, "Outside edges, joints not included"], ["Concrete (m³)", Math.round(q.volume), ""],
+      ["Forms (m² of face)", SLAB ? 0 : Math.round(q.area), "At the tallest lift"], ["End forms", t.ends, ""],
       ["Curved forms", t.curved, "Special"], ["Box-outs", t.boxouts, ""],
       ["Climbing brackets", t.brackets, `${fmt(p.bracketSpacing, 2)} m centres`], ["Climbing units (crane picks per climb)", t.units, `${p.gang} panel${p.gang > 1 ? "s" : ""} each, none across a joint`],
       ["Starter-block units (first lift)", q.starters, p.shareStarters ? "Reused on the walls that follow" : "Not shared"],
       ["Climbing cones", q.cones, "2 per bracket + 5% spare (reused)"], ["Anchors, cast in", q.anchors, "Every bracket position, every lift"], ["Starter anchors in the slab", q.starterAnchors, "2 per starter block"],
-    ].filter(r => r[1]);
+    ].filter(r => r[1] && (CLIMBING || !/^(Climbing|Starter|Anchors)/.test(r[0])) && !(SLAB && /panels|Filler|End forms/.test(r[0])));
     $("qtab").tBodies[0].innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td>${r[2]}</td></tr>`).join("");
     return q;
   }
 
   function psettings(p) {
     const ps = [
-      ["Forms", p.setsPerWall === NB ? "Every bay has its own set and climbs in place" : `${p.setsPerWall} sets per wall, moved bay to bay`], ["Bay pour order", ORDER[p.bayOrder]],
+      ["Forms", p.setsPerWall === NB ? "Every bay has its own set" : `${p.setsPerWall} sets per @@wall@@, moved bay to bay`], ["Bay pour order", ORDER[p.bayOrder]],
       ["Neighbour bay / stop-ends", `${p.adjGap} d before pouring against a neighbour; ${p.stopDays} d per stop-end`], ["Crane", `${p.pickMin} min per pick, ${p.craneHrs} h a day for formwork`],
-      ["Cure before climbing", `${p.cureDays} days`], ["Rebar", `${p.rebarRate} t per crew-day, ${p.rebarCrews} crews`],
-      ["Pours", `${p.pourCrews} at a time, rising ${p.riseRate} m/h; ${{ none: p.overtime ? `day shift plus up to ${p.overtime} h overtime` : "day shift only", pour: "with a night pour crew", all: "all crews work both shifts" }[p.nights]}`],
+      ["Cure before forms move", `${p.cureDays} days`], ["Rebar", `${p.rebarRate} t per crew-day, ${p.rebarCrews} crews`],
+      ["Pours", `${p.pourCrews} at a time${SLAB ? "" : `, rising ${p.riseRate} m/h`}; ${{ none: p.overtime ? `day shift plus up to ${p.overtime} h overtime` : "day shift only", pour: "with a night pour crew", all: "all crews work both shifts" }[p.nights]}`],
       ["Following walls", (p.strict ? "Wait for the next lift to be poured" : "Wait for the next lift to be formed") + (p.zoneLag ? ", bay by bay" : ", whole length")],
-    ];
+    ].filter(r => !(SLAB && /^(Crane|Forms)/.test(r[0])) && !(/^Following/.test(r[0]) && !HAS.follows));
     $("psetTab").tBodies[0].innerHTML = ps.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join("");
   }
 
@@ -424,7 +430,7 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
     const d = +$("day").value, c = S.caption(cur, d);
     $("dayNo").textContent = "Day " + (d + 1);
     $("dayView").innerHTML = S.view(cur, d);
-    $("now").innerHTML = `<b>Pouring</b> ${c.pour}<br><b>Climbing</b> ${c.climb}<br><b>Done</b> ${c.done} of ${cur.pours} pours`;
+    $("now").innerHTML = `<b>Pouring</b> ${c.pour}<br><b>${CLIMBING ? "Climbing" : "Forming"}</b> ${c.climb}<br><b>Done</b> ${c.done} of ${cur.pours} pours`;
   }
   function showDay(r) {
     const first = !cur, at = cur ? +$("day").value / lastDay(cur) : 0.5;
@@ -438,33 +444,33 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
     $("play").textContent = "Pause"; drawDay();
     timer = setInterval(() => { if (+$("day").value >= +$("day").max) return stop(); $("day").value = +$("day").value + 1; drawDay(); }, 450);
   });
-  $("plan").innerHTML = S.plan("@@NORTH@@"); $("climb").innerHTML = S.climb();
+  $("plan").innerHTML = S.plan("@@NORTH@@"); if ($("climb")) $("climb").innerHTML = S.climb();
 
   let job = 0;
   function render() {
-    const p = read(), mine = ++job;
-    $("oSets").textContent = p.setsPerWall; $("oOver").textContent = p.overtime + " h"; $("oGap").textContent = p.adjGap + " d"; $("oStop").textContent = p.stopDays + " d";
-    $("oPick").textContent = p.pickMin + " min"; $("oCrane").textContent = p.craneHrs + " h";
-    $("oCure").textContent = p.cureDays + " d"; $("oPre").textContent = Math.round(p.pretie * 100) + "%";
-    $("oPour").textContent = p.pourCrews; $("oRise").textContent = p.riseRate + " m/h"; $("oReb").textContent = p.rebarRate + " t";
-    $("tRise").textContent = p.riseRate;
+    const p = read(), mine = ++job, put = (id, s) => { const e = $(id); if (e) e.textContent = s; };
+    put("oSets", p.setsPerWall); put("oOver", p.overtime + " h"); put("oGap", p.adjGap + " d"); put("oStop", p.stopDays + " d");
+    put("oPick", p.pickMin + " min"); put("oCrane", p.craneHrs + " h");
+    put("oCure", p.cureDays + " d"); put("oPre", Math.round(p.pretie * 100) + "%");
+    put("oPour", p.pourCrews); put("oRise", p.riseRate + " m/h"); put("oReb", p.rebarRate + " t");
+    put("tRise", p.riseRate);
     const r = M.plan(p);
     gantt(r); psettings(p); result(p, r); showDay(r);
     const q = qtable(p);
     $("fFin").textContent = fmt(r.finish, 0);
     $("fPours").textContent = r.pours;
-    $("fBr").textContent = q.tot.brackets;
+    $("fBr").textContent = CLIMBING ? q.tot.brackets : SLAB ? Math.round(q.volume) : Math.round(q.area); $("fBrT").textContent = CLIMBING ? "climbing brackets" : SLAB ? "m³ of concrete" : "m² of forms";
     $("fLong").textContent = fmt(r.longestPour);
     const c = compare(p), todo = c.all.slice();
     (function work() {
       if (mine !== job) return; // settings changed again: drop this one
       for (const t = performance.now(); todo.length && performance.now() - t < 30;) M.plan(todo.shift());
       if (todo.length) return void setTimeout(work, 0);
-      headline(p, c); staffTable(p, c); setTable(p, c); bars(p, c);
+      headline(p, c); staffTable(p, c); if ($("setTab")) setTable(p, c); bars(p, c);
     })();
   }
 
-  $("setsPerWall").max = NB; $("adjGap").max = Math.max(7, M.DEFAULTS.adjGap);
+  if ($("setsPerWall")) $("setsPerWall").max = NB; $("adjGap").max = Math.max(7, M.DEFAULTS.adjGap);
   setForm(M.DEFAULTS);
   $("ctl").addEventListener("input", render);
   $("ctl").addEventListener("change", render);

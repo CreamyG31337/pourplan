@@ -6,6 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+KINDS = ("climbing", "wall", "slab")
+
+
 @dataclass
 class Job:
     path: Path
@@ -28,6 +31,9 @@ def structure_errors(d: dict) -> list[str]:
     if not d.get("title"):
         out.append("title is missing")
     lifts, walls = d.get("lifts") or [], d.get("walls") or []
+    kind = d.get("kind", "climbing")
+    if kind not in KINDS:
+        out.append(f"kind must be one of {', '.join(KINDS)}, got {kind!r}")
     if not lifts:
         out.append("no [[lifts]]")
     if not walls:
@@ -68,7 +74,14 @@ def structure_errors(d: dict) -> list[str]:
                 out.append(f"wall {name}: follows {o!r}, which isn't another wall")
             elif next(x for x in walls if x.get("id") == o).get("follows"):
                 out.append(f"wall {name}: follows {o}, which follows another wall. Only one level is supported")
-        if any(not b.get("runs") for b in w["bay"]):
+        for o in w.get("touches", []):
+            if o not in ids or o == name:
+                out.append(f"wall {name}: touches {o!r}, which isn't another wall")
+            elif o in w.get("follows", []):
+                out.append(f"wall {name}: can't both touch and follow {o}")
+        if kind == "slab" and w.get("follows"):
+            out.append(f"wall {name}: follows is for walls, not slabs")
+        if kind != "slab" and any(not b.get("runs") for b in w["bay"]):
             out.append(f"wall {name}: every bay needs runs (form lengths, one per face)")
     return out
 

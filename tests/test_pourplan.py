@@ -10,22 +10,50 @@ from pourplan.__main__ import main
 from pourplan.page import render
 
 HERE = Path(__file__).parent
-EXAMPLE = HERE.parent / "examples" / "two_walls.toml"
+EXAMPLES = HERE.parent / "examples"
+EXAMPLE = EXAMPLES / "two_walls.toml"
+ALL = sorted(EXAMPLES.glob("*.toml"))
 
 
 def node():
     return shutil.which("node") or next((str(p) for p in Path.home().glob(".local/node-*/node.exe")), None)
 
 
-@pytest.fixture(scope="module")
-def result(tmp_path_factory):
+def run(tmp, example):
     if not node():
         pytest.skip("node not installed")
-    f = tmp_path_factory.mktemp("job") / "job.json"
-    f.write_text(json.dumps(load(EXAMPLE).data), "utf-8")
+    f = tmp / "job.json"
+    f.write_text(json.dumps(load(example).data), "utf-8")
     r = subprocess.run([node(), str(HERE / "engine_test.js"), str(f)], capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
+
+
+@pytest.fixture(scope="module")
+def result(tmp_path_factory):
+    return run(tmp_path_factory.mktemp("job"), EXAMPLE)
+
+
+@pytest.mark.parametrize("example", ALL, ids=lambda p: p.stem)
+def test_every_kind_of_job(tmp_path, example):
+    r = run(tmp_path, example)
+    assert r["problems"] == [] and r["auditCatches"] > 0 and r["svg"] == 0
+    assert r["lastDay"]["done"] == r["pours"]
+    assert check(load(example)) == [] or example == EXAMPLE
+    s = render(load(example))
+    assert "@@" not in s
+
+
+def test_slab_is_a_checkerboard(tmp_path):
+    r = run(tmp_path, EXAMPLES / "slab_on_grade.toml")
+    assert r["q"]["stopEnds"] == 3 * 3 + 2 * 4  # joints inside each strip + joints between strips
+    # alternating needs one wait; in order, each bay waits for the one before it, across strips too
+    assert r["finish"]["inOrder"] > r["finish"]["base"] + 6
+
+
+def test_touching_and_following_the_same_wall_is_refused(tmp_path, capsys):
+    f = edited(tmp_path, 'follows = ["N"]', 'follows = ["N"]\ntouches = ["N"]')
+    assert main(["check", str(f)]) == 1 and "both touch and follow" in capsys.readouterr().out
 
 
 def edited(tmp_path, old, new):
