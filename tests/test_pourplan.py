@@ -179,6 +179,26 @@ def test_a_page_that_loads_from_the_internet_is_refused(tmp_path):
         own_page(tmp_path, '<link href="https://fonts.example.com/css?family=Lato" rel="stylesheet">')
 
 
+def test_a_job_can_bring_a_3d_model(tmp_path, capsys):
+    (tmp_path / "m.json").write_text('{"N-11": {"g": "</script>", "t": [], "e": []}}', "utf-8")
+    (tmp_path / "own.html").write_text("<html><head>\n</head><body>@@SCRIPTS@@</body></html>", "utf-8")
+    f = edited(tmp_path, 'title = "Example: wall and pier"', 'title = "x"\npage = "own.html"\nmodel = "m.json"')
+    s = render(load(f))
+    assert "window.MODEL=" in s and "PourViewer" in s and '"g":"</script>"' not in s
+    assert main(["check", str(edited(tmp_path, 'title = "Example: wall and pier"', 'title = "x"\nmodel = "m.json"'))]) == 1
+    assert "model needs page" in capsys.readouterr().out
+
+
+def test_viewer_geometry():
+    if not node():
+        pytest.skip("node not installed")
+    js = """const V=require(process.argv[1]),t=[0,0,0,200,0,0,0,100,0],l=[...V.lit(t)],x=V.extent({a:{t}});
+    console.log(JSON.stringify({l,mid:x.mid,r:x.r}))"""
+    r = json.loads(subprocess.run([node(), "-e", js, str(HERE.parent / "pourplan" / "web" / "viewer3d.js")], capture_output=True, text=True, check=True).stdout)
+    assert r["l"] == [0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1]  # metres, and the face looks up
+    assert r["mid"] == [1, 0.5, 0] and r["r"] == pytest.approx(5**0.5 / 2)
+
+
 def test_text_from_the_job_file_cannot_break_the_page(tmp_path):
     s = render(load(edited(tmp_path, 'name = "Pier"', 'name = "Pier</script><b>"')))
     assert "Pier</script>" not in s

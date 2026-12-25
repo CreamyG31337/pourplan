@@ -45,6 +45,7 @@ doesn't. Start from the closest example; every field is in [docs/job-file.md](do
 
 - `pourplan/web/engine.js`: schedule and quantities (browser and node). `audit()` re-checks a finished schedule.
 - `pourplan/web/pictures.js`: the drawings. `pourplan/web/template.html`: the page.
+- `pourplan/web/viewer3d.js`: optional 3D viewer for solids a job supplies: turn, zoom, see-through or pulled-apart walls, point at a pour.
 - `pourplan/job.py`: reads and checks the job file. `pourplan/page.py`: builds the page and PDF.
 - `tests/`: made-up data only. The engine tests need node and are skipped without it.
 

@@ -56,6 +56,10 @@ def render(job: Job, url: str = "") -> str:
     scripts = (f"<script>\n{js['engine']}</script>\n<script>\n{js['pictures']}</script>\n"
                f"<script>window.PLAN=PourPlan.create({data});window.PICS=PourPictures.create(window.PLAN)</script>")
 
+    if d.get("model"):  # solids for the 3D viewer, made by the job's own script
+        model = json.dumps(json.loads((job.path.parent / d["model"]).read_text("utf-8-sig")), separators=(",", ":")).replace("<", "\\u003c")
+        scripts += f"\n<script>\n{(WEB / 'viewer3d.js').read_text('utf-8')}</script>\n<script>window.MODEL={model}</script>"
+
     def put(pattern, new, need=1):
         nonlocal s
         s, n = re.subn(pattern, lambda m: new, s, flags=re.S)

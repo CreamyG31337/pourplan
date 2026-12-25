@@ -31,6 +31,8 @@ def structure_errors(d: dict) -> list[str]:
     if not d.get("title"):
         out.append("title is missing")
     lifts, walls = d.get("lifts") or [], d.get("walls") or []
+    if d.get("model") and not d.get("page"):
+        out.append("model needs page: the general page draws its own pictures")
     kind = d.get("kind", "climbing")
     if kind not in KINDS:
         out.append(f"kind must be one of {', '.join(KINDS)}, got {kind!r}")
