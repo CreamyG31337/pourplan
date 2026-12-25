@@ -27,7 +27,7 @@
   function create(cv, model, opt) {
     const gl = cv.getContext("webgl", { antialias: true, preserveDrawingBuffer: true }); if (!gl) return null;
     const ids = Object.keys(model), { mid, r } = extent(model), modes = opt.modes || { whole: {} };
-    let yaw = opt.yaw ?? -0.62, pitch = opt.pitch ?? 0.5, zoom = 1, mode = Object.keys(modes)[0], sel = null;
+    let px = 0, py = 0, yaw = opt.yaw ?? -0.62, pitch = opt.pitch ?? 0.5, zoom = 1, mode = Object.keys(modes)[0], sel = null;
     const shader = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }, pg = gl.createProgram();
     gl.attachShader(pg, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, shader(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pg); gl.useProgram(pg);
     const u = Object.fromEntries([..."mocfz"].map(k => [k, gl.getUniformLocation(pg, k)])), ap = gl.getAttribLocation(pg, "p"), an = gl.getAttribLocation(pg, "n");
@@ -45,6 +45,7 @@
       const S = (opt.fill || 1.1) / (r + far * 0.4) * zoom * Math.min(1, W / H / 1.2), X = S * H / W, D = 0.4 / (r + far);
       const M = [cy * X, sy * sp * S, sy * cp * D, 0, -sy * X, cy * sp * S, cy * cp * D, 0, 0, cp * S, -sp * D, 0, 0, 0, 0, 1];
       for (let k = 0; k < 3; k++) M[12 + k] = -(M[k] * mid[0] + M[4 + k] * mid[1] + M[8 + k] * mid[2]);
+      M[12] += px; M[13] += py;
       gl.viewport(0, 0, W, H); gl.uniformMatrix4fv(u.m, false, new Float32Array(M)); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); return d;
     }
     function draw() {
@@ -72,18 +73,20 @@
     }
     const tell = (x, y) => { const i = x === null ? null : pick(x, y); if (i !== sel) { sel = i; draw(); } if (opt.onpick) opt.onpick(i, x, y); };
     const turn = (dx, dy) => { yaw += dx * 0.008; pitch = Math.max(-0.15, Math.min(1.45, pitch + dy * 0.006)); draw(); };
-    let last = null, moved = 0, wait = 0;
-    cv.addEventListener("pointerdown", e => { last = [e.clientX, e.clientY]; moved = 0; cv.setPointerCapture(e.pointerId); });
+    const slide = (dx, dy) => { px += dx * 2 / (cv.clientWidth || 1); py -= dy * 2 / (cv.clientHeight || 1); draw(); };   // right button
+    let last = null, moved = 0, wait = 0, right = false;
+    cv.addEventListener("pointerdown", e => { last = [e.clientX, e.clientY]; moved = 0; right = e.button === 2; cv.setPointerCapture(e.pointerId); });
     cv.addEventListener("pointermove", e => {
-      if (last) { const dx = e.clientX - last[0], dy = e.clientY - last[1]; moved += Math.abs(dx) + Math.abs(dy); last = [e.clientX, e.clientY]; if (moved > 4 && sel) tell(null); return turn(dx, dy); }
+      if (last) { const dx = e.clientX - last[0], dy = e.clientY - last[1]; moved += Math.abs(dx) + Math.abs(dy); last = [e.clientX, e.clientY]; if (moved > 4 && sel) tell(null); return right ? slide(dx, dy) : turn(dx, dy); }
       if (e.pointerType === "mouse" && !wait) wait = requestAnimationFrame(() => { wait = 0; if (!last) tell(e.offsetX, e.offsetY); });
     });
-    cv.addEventListener("pointerup", e => { last = null; if (moved < 5) tell(e.offsetX, e.offsetY); });
+    cv.addEventListener("pointerup", e => { last = null; if (moved < 5 && !e.button) tell(e.offsetX, e.offsetY); });
     cv.addEventListener("pointercancel", () => { last = null; });
     cv.addEventListener("pointerleave", e => { cancelAnimationFrame(wait); wait = 0; if (e.pointerType === "mouse") tell(null); });
     cv.addEventListener("keydown", e => { const k = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[e.key]; if (k) { e.preventDefault(); turn(...k); } });
+    cv.addEventListener("contextmenu", e => e.preventDefault()); cv.addEventListener("mousedown", e => { if (e.button === 1) e.preventDefault(); });
     root.addEventListener("resize", draw); root.addEventListener("beforeprint", draw); root.matchMedia("(prefers-color-scheme:dark)").addEventListener("change", draw);
-    return { draw, pick, mode(m) { mode = m; sel = null; draw(); }, zoom(k) { zoom = Math.max(0.6, Math.min(4, zoom * k)); draw(); } };
+    return { draw, pick, mode(m) { mode = m; sel = null; draw(); }, zoom(k) { const z = Math.max(0.6, Math.min(4, zoom * k)); px *= z / zoom; py *= z / zoom; zoom = z; draw(); } };
   }
 
   const api = { create, extent, lit };
