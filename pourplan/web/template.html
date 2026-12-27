@@ -100,9 +100,9 @@ figure svg{display:block;width:100%;height:auto}
 .link{stroke:var(--red)}.day .n{stroke:none}.day .c0 polygon{fill:none;stroke:var(--mute);stroke-dasharray:3 5}
 .c1{--c:var(--steel)}.c2{--c:var(--yel)}.c3{--c:var(--red)}.c4{--c:light-dark(#b9bcc0,#9a9ea4)}
 .key em.k0{border:1px solid var(--mute)}.key em.c1,.key em.c2,.key em.c3,.key em.c4{background:var(--c)}
-.dayrow{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:16px;align-items:center;margin-top:18px}
-.dayrow b{font-size:30px;font-weight:800;font-stretch:112%;min-width:4.2em}.dayrow input{width:100%;height:32px;accent-color:var(--red)}
-.now{margin:8px 0 0;font-size:15px;max-width:none;min-height:3.2em}.now b{display:inline-block;min-width:5.6em}
+.dayrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center;margin-top:18px}
+.dayrow b{font-size:30px;font-weight:800;font-stretch:112%;font-variant-numeric:tabular-nums}.dayrow button{min-width:5.5em}.dayrow input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--red)}
+.now{margin:8px 0 0;font-size:15px;max-width:none;min-height:max(3.2em,var(--nowh,0px))}.now b{display:inline-block;min-width:5.6em}
 .mat{fill:var(--line)}.conc{fill:light-dark(#b9bcc0,#9a9ea4)}.wet{fill:var(--red)}.panel{fill:var(--yel);stroke:var(--ink);stroke-width:.8}
 .strut,.up{fill:none;stroke:var(--ink);stroke-width:1.6}.up{stroke:var(--red);stroke-width:2.5}.bar1{fill:none;stroke:var(--steel);stroke-width:1.6}.cone{stroke:var(--ink);stroke-width:4}
 .four{display:grid;grid-template-columns:repeat(4,1fr);gap:0 14px;font-size:14px;margin-top:6px}.four b{display:block}
@@ -110,7 +110,7 @@ dl.words{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));g
 .quick{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.quick button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .result{font-size:18px;margin:16px 0 0;max-width:none}.result b{color:var(--red);font-size:22px}
 details.more{grid-column:1/-1}details.more summary{cursor:pointer;font-weight:600;min-height:32px}
-@media(max-width:600px){.lbl{font-size:23px}.bay{font-size:28px}.four{font-size:12px}.dayrow{grid-template-columns:auto 1fr}.dayrow input{grid-column:1/-1}}
+@media(max-width:600px){.lbl{font-size:23px}.bay{font-size:28px}.four{font-size:12px}}
 details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px 28px;margin-top:10px}
 @media print{
   @page{size:17in 11in;margin:0.45in}
@@ -431,15 +431,20 @@ details.more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px
   // day-by-day view
   let cur = null, timer = 0;
   const lastDay = r => Math.floor(r.finish + 1e-6);
+  const words = c => `<b>Pouring</b> ${c.pour}<br><b>${CLIMBING ? "Climbing" : "Forming"}</b> ${c.climb}<br><b>Done</b> ${c.done} of ${cur.pours} pours`;
+  // room for the longest day, so the pictures under the text stay put while the slider moves
+  function hold(texts){const n=$("now"),b=document.createElement("div");b.style.cssText="position:absolute;visibility:hidden;left:0;top:0;width:"+n.clientWidth+"px";b.innerHTML=[...new Set(texts)].map(t=>`<p class="now" style="margin:0;min-height:0">${t}</p>`).join("");n.after(b);n.style.setProperty("--nowh",Math.max(0,...[...b.children].map(p=>p.offsetHeight))+"px");b.remove()}
+  const steady = () => hold(Array.from({ length: lastDay(cur) + 1 }, (_, d) => words(S.caption(cur, d))));
+  addEventListener("resize", () => cur && steady());
   function drawDay() {
     const d = +$("day").value, c = S.caption(cur, d);
     $("dayNo").textContent = "Day " + (d + 1);
     $("dayView").innerHTML = S.view(cur, d);
-    $("now").innerHTML = `<b>Pouring</b> ${c.pour}<br><b>${CLIMBING ? "Climbing" : "Forming"}</b> ${c.climb}<br><b>Done</b> ${c.done} of ${cur.pours} pours`;
+    $("now").innerHTML = words(c);
   }
   function showDay(r) {
     const first = !cur, at = cur ? +$("day").value / lastDay(cur) : 0.5;
-    cur = r; $("day").max = lastDay(r); $("day").value = Math.round((first ? 0.5 : at) * lastDay(r)); drawDay();
+    cur = r; $("day").max = lastDay(r); $("day").value = Math.round((first ? 0.5 : at) * lastDay(r)); steady(); drawDay();
   }
   function stop() { clearInterval(timer); timer = 0; $("play").textContent = "Play"; }
   $("day").addEventListener("input", () => { stop(); drawDay(); });
